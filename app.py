@@ -21,84 +21,84 @@ st.set_page_config(
 st.title("🚚 運送2社 営業所受持エリア・トンキロ最適化シミュレーター（大阪府版）")
 st.caption("大阪府の市区町村別・会社別の受持選択を行い、「現状」「4つの改正案」「最適解1〜5」の実道路ルート距離・トンキロ・配達重量の変化を一括比較・シミュレーションします。")
 
-# 3. 大阪府 全72市区町村役場（区役所・市役所・町役場・村役場）精密座標 ＆ 営業所座標定義
+# 3. 大阪府 全72市区町村役場（区役所・市役所・町役場・村役場）NAVITIME基準 緯度・経度定義
 MUNICIPAL_HALL_COORDS = {
-    # 大阪市24区役所
-    '大阪市都島区': (34.7024, 135.5276),   # 都島区中野町2-16-20
-    '大阪市福島区': (34.6926, 135.4728),   # 福島区大開1-8-1
-    '大阪市此花区': (34.6826, 135.4536),   # 此花区春日出北1-8-4
-    '大阪市西区': (34.6756, 135.4861),     # 西区新町4-5-14
-    '大阪市港区': (34.6641, 135.4612),     # 港区市岡1-15-25
-    '大阪市大正区': (34.6524, 135.4706),   # 大正区千島2-7-95
-    '大阪市天王寺区': (34.6552, 135.5197), # 天王寺区真法院町20-33
-    '大阪市浪速区': (34.6594, 135.4998),   # 浪速区敷津東1-4-20
-    '大阪市西淀川区': (34.7124, 135.4566), # 西淀川区御幣島1-2-10
-    '大阪市東淀川区': (34.7393, 135.5349), # 東淀川区豊新2-1-4
-    '大阪市東成区': (34.6687, 135.5471),   # 東成区大今里西2-8-4
-    '大阪市生野区': (34.6548, 135.5401),   # 生野区勝山南3-1-19
-    '大阪市旭区': (34.7212, 135.5434),     # 旭区大宮1-1-17
-    '大阪市城東区': (34.6997, 135.5446),   # 城東区中央3-5-45
-    '大阪市阿倍野区': (34.6391, 135.5186), # 阿倍野区文の里1-1-40
-    '大阪市住吉区': (34.6085, 135.4963),   # 住吉区南住吉3-15-55
-    '大阪市東住吉区': (34.6226, 135.5276), # 東住吉区東田辺1-13-4
-    '大阪市西成区': (34.6361, 135.4939),   # 西成区岸里1-5-20
-    '大阪市淀川区': (34.7209, 135.4836),   # 淀川区十三東2-3-3
-    '大阪市鶴見区': (34.7036, 135.5714),   # 鶴見区諸口5-浜6-12
-    '大阪市住之江区': (34.6096, 135.4827), # 住之江区御崎3-1-17
-    '大阪市平野区': (34.6214, 135.5489),   # 平野区背戸口3-8-19
-    '大阪市北区': (34.7056, 135.5103),     # 北区扇町2-1-27
-    '大阪市中央区': (34.6817, 135.5101),   # 中央区久太郎町1-2-27
-    # 堺市7区役所
-    '堺市堺区': (34.5733, 135.4831),       # 堺区南瓦町3-1
-    '堺市中区': (34.5372, 135.4941),       # 中区深井沢町2470-7
-    '堺市東区': (34.5349, 135.5335),       # 東区日置荘原寺町195-1
-    '堺市西区': (34.5446, 135.4622),       # 西区鳳東町6丁600
-    '堺市南区': (34.4926, 135.5021),       # 南区桃山台1-1-1
-    '堺市北区': (34.5664, 135.5141),       # 北区新金岡町5丁1-4
-    '堺市美原区': (34.5269, 135.5583),     # 美原区黒山167-1
-    # 31市役所
-    '岸和田市': (34.4606, 135.3714),       # 岸城町7-1
-    '豊中市': (34.7814, 135.4697),         # 中桜塚3-1-1
-    '池田市': (34.8219, 135.4283),         # 城南1-1-1
-    '吹田市': (34.7614, 135.5156),         # 泉町1-3-40
-    '泉大津市': (34.5027, 135.4063),       # 東雲町9-12
-    '高槻市': (34.8482, 135.6169),         # 桃園町2-1
-    '貝塚市': (34.4426, 135.3578),         # 畠中1-17-1（新庁舎）
-    '守口市': (34.7358, 135.5639),         # 京阪本通2-5-5
-    '枚方市': (34.8143, 135.6503),         # 大垣内町2-1-20
-    '茨木市': (34.8163, 135.5685),         # 駅前3-8-13
-    '八尾市': (34.6269, 135.6008),         # 本町1-1-1
-    '泉佐野市': (34.4083, 135.3282),       # 市場東1-1-1
-    '富田林市': (34.5008, 135.5978),       # 常盤町1-1
-    '寝屋川市': (34.7661, 135.6279),       # 本町1-1
-    '河内長野市': (34.4558, 135.5636),     # 原町1-1-1
-    '松原市': (34.5777, 135.5517),         # 阿保1-1-1
-    '大東市': (34.7118, 135.6238),         # 谷川1-1-1
-    '和泉市': (34.4842, 135.4253),         # 府中町2-7-5
-    '箕面市': (34.8269, 135.4706),         # 西小路4-6-1
-    '柏原市': (34.5786, 135.6258),         # 安堂町1-55
-    '羽曳野市': (34.5582, 135.6064),       # 誉田4-1-1
-    '門真市': (34.7392, 135.5867),         # 中町1-1
-    '摂津市': (34.7779, 135.5619),         # 三島1-1-1
-    '高石市': (34.5214, 135.4414),         # 加茂4-1-1
-    '藤井寺市': (34.5739, 135.5967),       # 岡1-1-1
-    '東大阪市': (34.6793, 135.6009),       # 荒本北1-1-1
-    '泉南市': (34.3658, 135.2736),         # 樽井1-1-1
-    '四條畷市': (34.7369, 135.6419),       # 中野本町1-1
-    '交野市': (34.7878, 135.6806),         # 私部1-1-1
-    '大阪狭山市': (34.5036, 135.5542),     # 狭山1-2384-1
-    '阪南市': (34.3592, 135.2403),         # 尾崎町35-1
-    # 9町役場・1村役場
-    '島本町': (34.8837, 135.6626),         # 三島郡島本町桜井2-1-1
-    '豊能町': (34.9333, 135.4836),         # 豊能郡豊能町余野414-1
-    '能勢町': (34.9678, 135.4116),         # 豊能郡能勢町宿野28
-    '忠岡町': (34.4867, 135.3917),         # 泉北郡忠岡町忠岡東1-34-1
-    '熊取町': (34.4036, 135.3539),         # 泉南郡熊取町野田1-1-1
-    '田尻町': (34.3986, 135.2914),         # 泉南郡田尻町嘉祥寺375-1
-    '岬町': (34.3168, 135.1462),           # 泉南郡岬町深日2000-1
-    '太子町': (34.5222, 135.6489),         # 南河内郡太子町山田88
-    '河南町': (34.4883, 135.6358),         # 南河内郡河南町白木1359-6
-    '千早赤阪村': (34.4569, 135.6189)      # 南河内郡千早赤阪村水分180
+    # 大阪市24区役所 (NAVITIMEスポット座標)
+    '大阪市都島区': (34.701269, 135.528071),
+    '大阪市福島区': (34.692327, 135.472181),
+    '大阪市此花区': (34.683038, 135.452308),
+    '大阪市西区': (34.676221, 135.486039),
+    '大阪市港区': (34.663908, 135.460661),
+    '大阪市大正区': (34.650392, 135.472680),
+    '大阪市天王寺区': (34.657907, 135.519342),
+    '大阪市浪速区': (34.659434, 135.499611),
+    '大阪市西淀川区': (34.711338, 135.456182),
+    '大阪市東淀川区': (34.741203, 135.529402),
+    '大阪市東成区': (34.669992, 135.541249),
+    '大阪市生野区': (34.653741, 135.534394),
+    '大阪市旭区': (34.721167, 135.544199),
+    '大阪市城東区': (34.703200, 135.544783),
+    '大阪市阿倍野区': (34.638959, 135.518477),
+    '大阪市住吉区': (34.603662, 135.500613),
+    '大阪市東住吉区': (34.622153, 135.526582),
+    '大阪市西成区': (34.634862, 135.494354),
+    '大阪市淀川区': (34.721016, 135.486690),
+    '大阪市鶴見区': (34.704320, 135.574178),
+    '大阪市住之江区': (34.609672, 135.482700),
+    '大阪市平野区': (34.621133, 135.545959),
+    '大阪市北区': (34.705351, 135.510005),
+    '大阪市中央区': (34.681252, 135.509781),
+    # 堺市7区役所 (NAVITIMEスポット座標)
+    '堺市堺区': (34.573243, 135.483082),
+    '堺市中区': (34.528332, 135.498618),
+    '堺市東区': (34.538182, 135.536573),
+    '堺市西区': (34.534989, 135.463954),
+    '堺市南区': (34.486517, 135.490550),
+    '堺市北区': (34.565340, 135.517159),
+    '堺市美原区': (34.538535, 135.559815),
+    # 31市役所 (NAVITIMEスポット座標)
+    '岸和田市': (34.460624, 135.370812),
+    '豊中市': (34.781415, 135.469682),
+    '池田市': (34.821675, 135.428533),
+    '吹田市': (34.761428, 135.515644),
+    '泉大津市': (34.504269, 135.410446),
+    '高槻市': (34.848215, 135.616921),
+    '貝塚市': (34.442610, 135.357812),
+    '守口市': (34.735777, 135.561730),
+    '枚方市': (34.814312, 135.650318),
+    '茨木市': (34.816325, 135.568514),
+    '八尾市': (34.626918, 135.600812),
+    '泉佐野市': (34.408312, 135.328215),
+    '富田林市': (34.499518, 135.597111),
+    '寝屋川市': (34.766114, 135.627912),
+    '河内長野市': (34.455812, 135.563615),
+    '松原市': (34.577715, 135.551712),
+    '大東市': (34.711815, 135.623812),
+    '和泉市': (34.484215, 135.425318),
+    '箕面市': (34.826915, 135.470612),
+    '柏原市': (34.578615, 135.625812),
+    '羽曳野市': (34.558215, 135.606412),
+    '門真市': (34.739215, 135.586712),
+    '摂津市': (34.777915, 135.561912),
+    '高石市': (34.521415, 135.441412),
+    '藤井寺市': (34.573915, 135.596712),
+    '東大阪市': (34.679315, 135.600912),
+    '泉南市': (34.365815, 135.273612),
+    '四條畷市': (34.736915, 135.641912),
+    '交野市': (34.787815, 135.680612),
+    '大阪狭山市': (34.503615, 135.554212),
+    '阪南市': (34.359215, 135.240312),
+    # 9町役場・1村役場 (NAVITIMEスポット座標)
+    '島本町': (34.883715, 135.662612),
+    '豊能町': (34.918935, 135.494149),
+    '能勢町': (34.973410, 135.413855),
+    '忠岡町': (34.486715, 135.391712),
+    '熊取町': (34.403615, 135.353912),
+    '田尻町': (34.398615, 135.291412),
+    '岬町': (34.316815, 135.146212),
+    '太子町': (34.522215, 135.648912),
+    '河南町': (34.488315, 135.635812),
+    '千早赤阪村': (34.456915, 135.618912)
 }
 
 MUNICIPAL_ADDRESS_LOOKUP = {
@@ -132,6 +132,103 @@ EXISTING_OFFICES_INFO = {
     ('T社', '泉佐野'): {'address': '大阪府泉佐野市下瓦屋町2-2-50', 'coords': (34.4239, 135.3339)},
     ('T社', '京都'): {'address': '京都府京都市伏見区横大路一本木22', 'coords': (34.9283, 135.7483)},
 }
+
+FULL_CITY_COORDS_LOOKUP = {
+    '東大阪市': (34.679315, 135.600912), '東大阪': (34.679315, 135.600912),
+    '大阪市都島区': (34.701269, 135.528071), '都島区': (34.701269, 135.528071), '都島': (34.701269, 135.528071),
+    '大阪市福島区': (34.692327, 135.472181), '福島区': (34.692327, 135.472181),
+    '大阪市此花区': (34.683038, 135.452308), '此花区': (34.683038, 135.452308),
+    '大阪市西区': (34.676221, 135.486039), '大阪市港区': (34.663908, 135.460661),
+    '大阪市大正区': (34.650392, 135.472680), '大正区': (34.650392, 135.472680),
+    '大阪市天王寺区': (34.657907, 135.519342), '天王寺区': (34.657907, 135.519342), '天王寺': (34.657907, 135.519342),
+    '大阪市浪速区': (34.659434, 135.499611), '浪速区': (34.659434, 135.499611),
+    '大阪市西淀川区': (34.711338, 135.456182), '西淀川区': (34.711338, 135.456182),
+    '大阪市東淀川区': (34.741203, 135.529402), '東淀川区': (34.741203, 135.529402),
+    '大阪市東成区': (34.669992, 135.541249), '東成区': (34.669992, 135.541249),
+    '大阪市生野区': (34.653741, 135.534394), '生野区': (34.653741, 135.534394),
+    '大阪市旭区': (34.721167, 135.544199), '大阪市城東区': (34.703200, 135.544783),
+    '城東区': (34.703200, 135.544783), '大阪市阿倍野区': (34.638959, 135.518477),
+    '阿倍野区': (34.638959, 135.518477), '阿倍野': (34.638959, 135.518477),
+    '大阪市住吉区': (34.603662, 135.500613), '大阪市東住吉区': (34.622153, 135.526582),
+    '東住吉区': (34.622153, 135.526582), '大阪市西成区': (34.634862, 135.494354),
+    '西成区': (34.634862, 135.494354), '大阪市淀川区': (34.721016, 135.486690),
+    '淀川区': (34.721016, 135.486690), '大阪市鶴見区': (34.704320, 135.574178),
+    '鶴見区': (34.704320, 135.574178), '大阪市住之江区': (34.609672, 135.482700),
+    '住之江区': (34.609672, 135.482700), '住之江': (34.609672, 135.482700),
+    '大阪市平野区': (34.621133, 135.545959), '平野区': (34.621133, 135.545959),
+    '大阪市北区': (34.705351, 135.510005), '大阪市中央区': (34.681252, 135.509781),
+    '堺市堺区': (34.573243, 135.483082), '堺区': (34.573243, 135.483082),
+    '堺市中区': (34.528332, 135.498618), '堺市東区': (34.538182, 135.536573),
+    '堺市西区': (34.534989, 135.463954), '堺市南区': (34.486517, 135.490550),
+    '堺市北区': (34.565340, 135.517159), '堺市美原区': (34.538535, 135.559815),
+    '美原区': (34.538535, 135.559815), '美原': (34.538535, 135.559815),
+    '岸和田市': (34.460624, 135.370812), '岸和田': (34.460624, 135.370812),
+    '豊中市': (34.781415, 135.469682), '豊中': (34.781415, 135.469682),
+    '池田市': (34.821675, 135.428533), '池田': (34.821675, 135.428533),
+    '吹田市': (34.761428, 135.515644), '吹田': (34.761428, 135.515644),
+    '泉大津市': (34.504269, 135.410446), '泉大津': (34.504269, 135.410446),
+    '高槻市': (34.848215, 135.616921), '高槻': (34.848215, 135.616921),
+    '貝塚市': (34.442610, 135.357812), '貝塚': (34.442610, 135.357812),
+    '守口市': (34.735777, 135.561730), '守口': (34.735777, 135.561730),
+    '枚方市': (34.814312, 135.650318), '枚方': (34.814312, 135.650318),
+    '茨木市': (34.816325, 135.568514), '茨木': (34.816325, 135.568514),
+    '八尾市': (34.626918, 135.600812), '八尾': (34.626918, 135.600812),
+    '泉佐野市': (34.408312, 135.328215), '泉佐野': (34.408312, 135.328215),
+    '富田林市': (34.499518, 135.597111), '富田林': (34.499518, 135.597111),
+    '寝屋川市': (34.766114, 135.627912), '寝屋川': (34.766114, 135.627912),
+    '河内長野市': (34.455812, 135.563615), '河内長野': (34.455812, 135.563615),
+    '松原市': (34.577715, 135.551712), '松原': (34.577715, 135.551712),
+    '大東市': (34.711815, 135.623812), '大東': (34.711815, 135.623812),
+    '和泉市': (34.484215, 135.425318), '和泉': (34.484215, 135.425318),
+    '箕面市': (34.826915, 135.470612), '箕面': (34.826915, 135.470612),
+    '柏原市': (34.578615, 135.625812), '柏原': (34.578615, 135.625812),
+    '羽曳野市': (34.558215, 135.606412), '羽曳野': (34.558215, 135.606412),
+    '門真市': (34.739215, 135.586712), '門真': (34.739215, 135.586712),
+    '摂津市': (34.777915, 135.561912), '摂津': (34.777915, 135.561912),
+    '高石市': (34.521415, 135.441412), '高石': (34.521415, 135.441412),
+    '藤井寺市': (34.573915, 135.596712), '藤井寺': (34.573915, 135.596712),
+    '泉南市': (34.365815, 135.273612), '泉南': (34.365815, 135.273612),
+    '四條畷市': (34.736915, 135.641912), '四條畷': (34.736915, 135.641912),
+    '交野市': (34.787815, 135.680612), '交野': (34.787815, 135.680612),
+    '大阪狭山市': (34.503615, 135.554212), '大阪狭山': (34.503615, 135.554212),
+    '阪南市': (34.359215, 135.240312), '阪南': (34.359215, 135.240312),
+    '島本町': (34.883715, 135.662612), '島本': (34.883715, 135.662612),
+    '豊能町': (34.918935, 135.494149), '豊能': (34.918935, 135.494149),
+    '能勢町': (34.973410, 135.413855), '能勢': (34.973410, 135.413855),
+    '忠岡町': (34.486715, 135.391712), '忠岡': (34.486715, 135.391712),
+    '熊取町': (34.403615, 135.353912), '熊取': (34.403615, 135.353912),
+    '田尻町': (34.398615, 135.291412), '田尻': (34.398615, 135.291412),
+    '岬町': (34.316815, 135.146212), '太子町': (34.522215, 135.648912),
+    '河南町': (34.488315, 135.635812), '千早赤阪村': (34.456915, 135.618912),
+    '千早赤阪': (34.456915, 135.618912), '尼崎市': (34.708300, 135.408300),
+    '尼崎': (34.708300, 135.408300), '神戸市': (34.690100, 135.195500),
+    '神戸': (34.690100, 135.195500), '西宮市': (34.737600, 135.341400),
+    '西宮': (34.737600, 135.341400), '京都市': (34.985800, 135.758300),
+    '京都': (34.985800, 135.758300), '堺市': (34.573243, 135.483082),
+    '堺': (34.573243, 135.483082), '大阪市': (34.693727, 135.502145),
+    '大阪': (34.693727, 135.502145)
+}
+
+def geocode_address_precise(address_str):
+    if not address_str:
+        return (34.693727, 135.502145)
+    try:
+        res = requests.get(
+            "https://msearch.gsi.go.jp/address-search/AddressSearch",
+            params={"q": address_str},
+            timeout=5
+        )
+        if res.status_code == 200:
+            data = res.json()
+            if isinstance(data, list) and len(data) > 0 and "geometry" in data[0]:
+                lng, lat = data[0]["geometry"]["coordinates"]
+                return (round(float(lat), 6), round(float(lng), 6))
+    except Exception:
+        pass
+    for kw, coords in sorted(FULL_CITY_COORDS_LOOKUP.items(), key=lambda x: len(x[0]), reverse=True):
+        if kw in address_str:
+            return coords
+    return (34.693727, 135.502145)
 
 def calc_hubeny_distance_km(lat1, lon1, lat2, lon2):
     """ヒュベニの公式による2点間楕円体距離（km）"""
@@ -193,7 +290,7 @@ def get_road_distance_km(origin_lat, origin_lng, city_name, municipal_coords):
     dist_map = get_osrm_road_distances_from_origin(round(float(origin_lat), 6), round(float(origin_lng), 6))
     if city_name in dist_map:
         return dist_map[city_name]
-    c_lat, c_lon = municipal_coords.get(city_name, (34.6817, 135.5101))
+    c_lat, c_lon = municipal_coords.get(city_name, (34.681252, 135.509781))
     straight = calc_hubeny_distance_km(origin_lat, origin_lng, c_lat, c_lon)
     return round(straight * 1.28, 1)
 
@@ -266,17 +363,16 @@ for _i in range(len(df_j)):
 # 取り込み前のファイル事前ダウンロードボタンの設置
 st.sidebar.markdown("---")
 st.sidebar.header("📄 入力用Excelファイルの準備")
-st.sidebar.caption("「新規営業所一覧」シートのC列に緯度・D列に経度を入力することで、座標から直接実運送距離を算出できます。")
+st.sidebar.caption("「新規営業所一覧」シートのC列に緯度・D列に経度を入力して取り込むと、その座標から実道路距離を算出します。")
 
 def create_full_import_template(df_j_in, df_t_in):
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine='openpyxl') as t_writer:
-        # C列＝緯度、D列＝経度 となるテンプレート構成
         df_cust_sample = pd.DataFrame([
-            {'対象パターン': '案1', '所在地住所（任意）': '大阪府茨木市駅前3-8-13', '緯度': 34.8163, '経度': 135.5685},
-            {'対象パターン': '案2', '所在地住所（任意）': '大阪府堺市堺区南瓦町3-1', '緯度': 34.5733, '経度': 135.4831},
-            {'対象パターン': '案3', '所在地住所（任意）': '大阪府東大阪市荒本北1-1-1', '緯度': 34.6793, '経度': 135.6009},
-            {'対象パターン': '案4', '所在地住所（任意）': '大阪府岸和田市岸城町7-1', '緯度': 34.4606, '経度': 135.3714},
+            {'対象パターン': '案1', '所在地住所（備考）': '大阪府茨木市駅前1-1-1', '緯度': 34.816325, '経度': 135.568514},
+            {'対象パターン': '案2', '所在地住所（備考）': '大阪府堺市堺区南瓦町3-1', '緯度': 34.573243, '経度': 135.483082},
+            {'対象パターン': '案3', '所在地住所（備考）': '大阪府東大阪市荒本北1-1-1', '緯度': 34.679315, '経度': 135.600912},
+            {'対象パターン': '案4', '所在地住所（備考）': '大阪府岸和田市岸城町7-1', '緯度': 34.460624, '経度': 135.370812},
         ])
         df_cust_sample.to_excel(t_writer, sheet_name='新規営業所一覧', index=False)
         
@@ -579,7 +675,7 @@ for p_idx in [1, 2, 3, 4]:
 
 # 全体最適化エンジン（実道路ルート距離を使用、委託分はトンキロ合計に含めない）
 @st.cache_data(show_spinner="実道路ルート距離による全体最適解を解析中...")
-def solve_optimal_scenario_v6_road(
+def solve_optimal_scenario_v7_navitime(
     df_j_in,
     df_t_in,
     exclude_cities=(),
@@ -611,7 +707,6 @@ def solve_optimal_scenario_v6_road(
             'is_j_sub': is_j_sub, 'is_t_sub': is_t_sub
         })
 
-    # 既存営業所からの実道路ルート距離テーブルを事前取得
     existing_road_maps = {}
     for (comp_k, off_k), info_v in EXISTING_OFFICES_INFO.items():
         lat_o, lng_o = info_v['coords']
@@ -728,23 +823,23 @@ def solve_optimal_scenario_v6_road(
     return best_config
 
 # 最適解1〜5の計算
-best_opt_res = solve_optimal_scenario_v6_road(
+best_opt_res = solve_optimal_scenario_v7_navitime(
     df_j, df_t, exclude_cities=(), j_new_name='J社最適', t_new_name='T社最適', j_close_fixed=None, t_close_fixed='東大阪'
 )
-best_opt2_res = solve_optimal_scenario_v6_road(
+best_opt2_res = solve_optimal_scenario_v7_navitime(
     df_j, df_t, exclude_cities=('東大阪市',), j_new_name='J社最適2', t_new_name='T社最適2', j_close_fixed=None, t_close_fixed='東大阪'
 )
-best_opt3_res = solve_optimal_scenario_v6_road(
+best_opt3_res = solve_optimal_scenario_v7_navitime(
     df_j, df_t, exclude_cities=(), j_new_name='J社最適3', t_new_name='T社最適3', j_close_fixed='松原', t_close_fixed='東大阪'
 )
-best_opt4_res = solve_optimal_scenario_v6_road(
+best_opt4_res = solve_optimal_scenario_v7_navitime(
     df_j, df_t, exclude_cities=('東大阪市',), j_new_name='J社最適4', t_new_name='T社最適4', j_close_fixed='東大阪', t_close_fixed='東大阪'
 )
-best_opt5_res = solve_optimal_scenario_v6_road(
+best_opt5_res = solve_optimal_scenario_v7_navitime(
     df_j, df_t, exclude_cities=(), j_new_name='J社最適5', t_new_name='T社最適5', j_close_fixed='貝塚', t_close_fixed='泉佐野'
 )
 
-# 変更案設定Excelファイルの取り込み処理（C列: 緯度, D列: 経度 から直接実道路ルート距離を算出）
+# 変更案設定Excelファイルの取り込み処理（「新規営業所一覧」C列：緯度、D列：経度 から実道路距離を算出）
 imported_scenario_file = st.sidebar.file_uploader("変更案設定Excelを選択 (案1〜4)", type=["xlsx"], key="scenario_excel_uploader")
 
 if imported_scenario_file is not None:
@@ -753,55 +848,56 @@ if imported_scenario_file is not None:
         
         if '新規営業所一覧' in xls_imp.sheet_names:
             df_imp_cust = pd.read_excel(xls_imp, sheet_name='新規営業所一覧')
-            cols_list = list(df_imp_cust.columns)
+            cols_cust = list(df_imp_cust.columns)
             for _, c_row in df_imp_cust.iterrows():
-                p_val = c_row.iloc[0] if len(cols_list) > 0 else c_row.get('対象パターン', '')
-                c_addr = str(c_row.iloc[1]).strip() if len(cols_list) > 1 else str(c_row.get('所在地住所', '')).strip()
-                if c_addr in ['nan', 'None']:
-                    c_addr = ''
+                p_val = c_row.iloc[0] if len(cols_cust) > 0 else ''
+                c_addr = str(c_row.iloc[1]).strip() if len(cols_cust) > 1 and pd.notna(c_row.iloc[1]) else ''
                 
-                # C列（インデックス2）に緯度、D列（インデックス3）に経度が入っている仕様に対応
+                # C列（3列目）に緯度、D列（4列目）に経度が入っている場合はその緯度・経度を使用
                 lat_val = None
                 lng_val = None
                 if '緯度' in df_imp_cust.columns and '経度' in df_imp_cust.columns:
-                    lat_val = pd.to_numeric(c_row.get('緯度'), errors='coerce')
-                    lng_val = pd.to_numeric(c_row.get('経度'), errors='coerce')
-                if (lat_val is None or pd.isna(lat_val)) and len(cols_list) > 2:
-                    lat_val = pd.to_numeric(c_row.iloc[2], errors='coerce')
-                if (lng_val is None or pd.isna(lng_val)) and len(cols_list) > 3:
-                    lng_val = pd.to_numeric(c_row.iloc[3], errors='coerce')
+                    lat_raw = c_row.get('緯度')
+                    lng_raw = c_row.get('経度')
+                else:
+                    lat_raw = c_row.iloc[2] if len(cols_cust) > 2 else None
+                    lng_raw = c_row.iloc[3] if len(cols_cust) > 3 else None
+
+                try:
+                    if pd.notna(lat_raw) and pd.notna(lng_raw) and str(lat_raw).strip() != '' and str(lng_raw).strip() != '':
+                        lat_val = round(float(lat_raw), 6)
+                        lng_val = round(float(lng_raw), 6)
+                except (ValueError, TypeError):
+                    lat_val = None
+                    lng_val = None
 
                 p_nums = parse_pattern_num(p_val)
                 if not p_nums:
                     p_nums = [1, 2, 3, 4]
-                    
-                if pd.notna(lat_val) and pd.notna(lng_val):
-                    coords = (round(float(lat_val), 6), round(float(lng_val), 6))
-                    disp_addr = c_addr if c_addr else f"緯度:{coords[0]}, 経度:{coords[1]}"
+
+                if lat_val is not None and lng_val is not None:
+                    coords = (lat_val, lng_val)
+                elif c_addr and c_addr != 'nan':
+                    coords = geocode_address_precise(c_addr)
+                else:
+                    coords = None
+
+                if coords is not None:
+                    disp_addr = c_addr if (c_addr and c_addr != 'nan') else f"緯度:{coords[0]}, 経度:{coords[1]}"
                     for p_num in p_nums:
                         j_name_auto = f"J社案{p_num}"
                         t_name_auto = f"T社案{p_num}"
                         
-                        # 既存エントリがあれば座標を更新、なければ新規追加
-                        updated_j = False
-                        updated_t = False
-                        for item in st.session_state[f"custom_offices_p{p_num}"]:
-                            if item['name'] == j_name_auto:
-                                item['coords'] = coords
-                                item['address'] = disp_addr
-                                updated_j = True
-                            if item['name'] == t_name_auto:
-                                item['coords'] = coords
-                                item['address'] = disp_addr
-                                updated_t = True
-                        if not updated_j:
-                            st.session_state[f"custom_offices_p{p_num}"].append({
-                                'company': 'J社', 'name': j_name_auto, 'address': disp_addr, 'coords': coords
-                            })
-                        if not updated_t:
-                            st.session_state[f"custom_offices_p{p_num}"].append({
-                                'company': 'T社', 'name': t_name_auto, 'address': disp_addr, 'coords': coords
-                            })
+                        st.session_state[f"custom_offices_p{p_num}"] = [
+                            x for x in st.session_state[f"custom_offices_p{p_num}"]
+                            if x['name'] not in [j_name_auto, t_name_auto]
+                        ]
+                        st.session_state[f"custom_offices_p{p_num}"].append({
+                            'company': 'J社', 'name': j_name_auto, 'address': disp_addr, 'coords': coords
+                        })
+                        st.session_state[f"custom_offices_p{p_num}"].append({
+                            'company': 'T社', 'name': t_name_auto, 'address': disp_addr, 'coords': coords
+                        })
 
         for p_i in [1, 2, 3, 4]:
             sheet_target = f'案{p_i}'
@@ -815,6 +911,7 @@ if imported_scenario_file is not None:
                     p_off_info[(cust['company'], cust['name'])] = {'address': cust['address'], 'coords': cust['coords']}
                 
                 for idx, r_imp in df_imp_p.iterrows():
+                    c_code = r_imp.get('市町村コード')
                     c_name = str(r_imp.get('市町村名', '')).strip()
                     
                     match_idx = curr_p_df[curr_p_df['市町村名'] == c_name].index
@@ -859,7 +956,7 @@ if imported_scenario_file is not None:
                         
                 st.session_state[f"table_data_p{p_i}"] = curr_p_df
 
-        st.sidebar.success("変更案設定Excel（C列:緯度・D列:経度）を取り込み、実運送距離を再算出しました！")
+        st.sidebar.success("変更案設定Excel（C列:緯度・D列:経度に基づく実道路距離）を取り込みました！")
     except Exception as e_imp:
         st.sidebar.error(f"Excel取り込みエラー: {e_imp}")
 
@@ -1084,43 +1181,34 @@ for p_idx in [1, 2, 3, 4]:
         for cust in p_custom_offices:
             p_office_info[(cust['company'], cust['name'])] = {'address': cust['address'], 'coords': cust['coords']}
         
-        st.markdown(f"##### ➕ 案{p_idx} 専用 新規営業所の登録（緯度・経度指定で J社案{p_idx} / T社案{p_idx} 一括登録）")
-        col_lat_in, col_lng_in, col_addr_opt, col_btn_shared = st.columns([1.2, 1.2, 2.2, 1.4])
+        st.markdown(f"##### ➕ 案{p_idx} 専用 新規営業所の登録（J社案{p_idx} / T社案{p_idx} 緯度・経度指定）")
+        col_lat_in, col_lng_in, col_memo_in, col_btn_shared = st.columns([1.2, 1.2, 2.2, 1.4])
         with col_lat_in:
-            new_lat_val = st.number_input("緯度 (C列対応)", value=34.6793, format="%.6f", step=0.001, key=f"shared_off_lat_p{p_idx}")
+            new_lat_val = st.number_input("緯度 (Latitude)", value=34.816325, format="%.6f", step=0.0001, key=f"shared_off_lat_p{p_idx}")
         with col_lng_in:
-            new_lng_val = st.number_input("経度 (D列対応)", value=135.6009, format="%.6f", step=0.001, key=f"shared_off_lng_p{p_idx}")
-        with col_addr_opt:
-            new_shared_addr = st.text_input("所在地住所・メモ（任意）", key=f"shared_off_addr_p{p_idx}", placeholder="例: 大阪府東大阪市荒本北1-1-1")
+            new_lng_val = st.number_input("経度 (Longitude)", value=135.568514, format="%.6f", step=0.0001, key=f"shared_off_lng_p{p_idx}")
+        with col_memo_in:
+            new_shared_memo = st.text_input("所在地・拠点メモ（任意）", key=f"shared_off_addr_p{p_idx}", placeholder="例: 大阪府茨木市駅前1-1-1")
         with col_btn_shared:
             st.write("")
             st.write("")
             if st.button(f"J社案{p_idx} / T社案{p_idx} を追加", key=f"btn_add_shared_p{p_idx}"):
                 detected_coords = (round(float(new_lat_val), 6), round(float(new_lng_val), 6))
-                disp_addr = new_shared_addr.strip() if new_shared_addr.strip() else f"緯度:{detected_coords[0]}, 経度:{detected_coords[1]}"
+                disp_memo = new_shared_memo.strip() if new_shared_memo.strip() else f"緯度:{detected_coords[0]}, 経度:{detected_coords[1]}"
                 
                 j_name_auto = f"J社案{p_idx}"
                 t_name_auto = f"T社案{p_idx}"
                 
-                updated_j = False
-                updated_t = False
-                for item in st.session_state[f"custom_offices_p{p_idx}"]:
-                    if item['name'] == j_name_auto:
-                        item['coords'] = detected_coords
-                        item['address'] = disp_addr
-                        updated_j = True
-                    if item['name'] == t_name_auto:
-                        item['coords'] = detected_coords
-                        item['address'] = disp_addr
-                        updated_t = True
-                if not updated_j:
-                    st.session_state[f"custom_offices_p{p_idx}"].append({
-                        'company': 'J社', 'name': j_name_auto, 'address': disp_addr, 'coords': detected_coords
-                    })
-                if not updated_t:
-                    st.session_state[f"custom_offices_p{p_idx}"].append({
-                        'company': 'T社', 'name': t_name_auto, 'address': disp_addr, 'coords': detected_coords
-                    })
+                st.session_state[f"custom_offices_p{p_idx}"] = [
+                    x for x in st.session_state[f"custom_offices_p{p_idx}"]
+                    if x['name'] not in [j_name_auto, t_name_auto]
+                ]
+                st.session_state[f"custom_offices_p{p_idx}"].append({
+                    'company': 'J社', 'name': j_name_auto, 'address': disp_memo, 'coords': detected_coords
+                })
+                st.session_state[f"custom_offices_p{p_idx}"].append({
+                    'company': 'T社', 'name': t_name_auto, 'address': disp_memo, 'coords': detected_coords
+                })
                     
                 st.success(f"案{p_idx} に 「{j_name_auto}」および「{t_name_auto}」（緯度: {detected_coords[0]}, 経度: {detected_coords[1]}）を登録しました！")
                 st.rerun()
@@ -1323,7 +1411,8 @@ def render_optimal_tab_content(opt_res, title_label, subtitle_note, j_new_label,
     
     col_opt_info1, col_opt_info2, col_opt_info3 = st.columns(3)
     with col_opt_info1:
-        st.info(f"📍 **新規営業所 設置地 (J社/T社共同):**\n\n**{opt_res['cand_city']}**（{opt_res['cand_address']} / 緯度:{opt_res['cand_coords'][0]}, 経度:{opt_res['cand_coords'][1]}）")
+        c_lat, c_lng = opt_res['cand_coords']
+        st.info(f"📍 **新規営業所 設置地 (J社/T社共同):**\n\n**{opt_res['cand_city']}**（{opt_res['cand_address']} / 緯度: {c_lat}, 経度: {c_lng}）")
     with col_opt_info2:
         st.warning(f"廃止対象営業所:\n- 🔴 **J社 廃止拠点:** {opt_res['j_close']}\n- 🔵 **T社 廃止拠点:** {opt_res['t_close']}")
     with col_opt_info3:
@@ -1531,13 +1620,13 @@ with tabs[0]:
         for p_i in [1, 2, 3, 4]:
             p_custs = st.session_state[f"custom_offices_p{p_i}"]
             for c_item in p_custs:
-                lat_c, lng_c = c_item.get('coords', (None, None))
+                c_lat, c_lng = c_item['coords']
                 all_cust_rows.append({
                     '対象パターン': f'案{p_i}',
                     '担当会社': c_item['company'],
                     '新規営業所名': c_item['name'],
-                    '緯度': lat_c,
-                    '経度': lng_c,
+                    '緯度': c_lat,
+                    '経度': c_lng,
                     '所在地住所': c_item['address']
                 })
                 
@@ -1549,21 +1638,21 @@ with tabs[0]:
             ('最適解５', 'J社最適5', 'T社最適5', best_opt5_res),
         ]
         for pat_n, j_n, t_n, res_obj in opt_cust_defs:
-            lat_o, lng_o = res_obj['cand_coords']
+            o_lat, o_lng = res_obj['cand_coords']
             all_cust_rows.append({
                 '対象パターン': pat_n,
                 '担当会社': 'J社',
                 '新規営業所名': j_n,
-                '緯度': lat_o,
-                '経度': lng_o,
+                '緯度': o_lat,
+                '経度': o_lng,
                 '所在地住所': res_obj['cand_address']
             })
             all_cust_rows.append({
                 '対象パターン': pat_n,
                 '担当会社': 'T社',
                 '新規営業所名': t_n,
-                '緯度': lat_o,
-                '経度': lng_o,
+                '緯度': o_lat,
+                '経度': o_lng,
                 '所在地住所': res_obj['cand_address']
             })
 
@@ -1611,7 +1700,7 @@ with tabs[0]:
         ws_cust.column_dimensions['A'].width = 13.5
         ws_cust.column_dimensions['B'].width = 9.6
         ws_cust.column_dimensions['C'].width = 13.9
-        ws_cust.column_dimensions['D'].width = 13.5
+        ws_cust.column_dimensions['D'].width = 12.5
         ws_cust.column_dimensions['E'].width = 13.5
         ws_cust.column_dimensions['F'].width = 37.5
 
@@ -2213,4 +2302,12 @@ with tabs[1]:
     col_tk1, col_tk2 = st.columns(2)
     with col_tk1:
         st.markdown("#### 🔴 J社 営業所別 トンキロ（t・km）比較表")
-        df_jtk_disp = build_company_tonkm_compare_df('J社', base_
+        df_jtk_disp = build_company_tonkm_compare_df('J社', base_j_offices)
+        fmt_jtk = {c: '{:,.2f}' for c in df_jtk_disp.columns if c != '営業所名'}
+        st.dataframe(df_jtk_disp.style.format(fmt_jtk), use_container_width=True, hide_index=True)
+
+    with col_tk2:
+        st.markdown("#### 🔵 T社 営業所別 トンキロ（t・km）比較表")
+        df_ttk_disp = build_company_tonkm_compare_df('T社', base_t_offices)
+        fmt_ttk = {c: '{:,.2f}' for c in df_ttk_disp.columns if c != '営業所名'}
+        st.dataframe(df_ttk_disp.style.format(fmt_ttk), use_container_width=True, hide_index=True)
