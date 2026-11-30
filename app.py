@@ -5,6 +5,7 @@ import cv2
 import os
 import math
 import io
+import requests
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.drawing.image import Image as OpenPyxlImage
@@ -18,7 +19,7 @@ st.set_page_config(
 )
 
 st.title("🚚 運送2社 営業所受持エリア・トンキロ最適化シミュレーター（大阪府版）")
-st.caption("大阪府の市区町村別・会社別の受持選択を行い、「現状」「4つの改正案」「最適解1〜5」のトンキロ・配達重量の変化を一括比較・シミュレーションします。")
+st.caption("大阪府の市区町村別・会社別の受持選択を行い、「現状」「4つの改正案」「最適解1〜5」の実道路ルート距離・トンキロ・配達重量の変化を一括比較・シミュレーションします。")
 
 # 3. 役所・役場座標 ＆ 営業所初期座標定義
 MUNICIPAL_HALL_COORDS = {
@@ -159,18 +160,89 @@ FULL_CITY_COORDS_LOOKUP = {
 def geocode_address_precise(address_str):
     if not address_str:
         return (34.6853, 135.5208)
+    # 国土地理院 住所検索APIで精密座標取得を試行
+    try:
+        res = requests.get(
+            "https://msearch.gsi.go.jp/address-search/AddressSearch",
+            params={"q": address_str},
+            timeout=5
+        )
+        if res.status_code == 200:
+            data = res.json()
+            if isinstance(data, list) and len(data) > 0 and "geometry" in data[0]:
+                lng, lat = data[0]["geometry"]["coordinates"]
+                return (round(float(lat), 6), round(float(lng), 6))
+    except Exception:
+        pass
     for kw, coords in sorted(FULL_CITY_COORDS_LOOKUP.items(), key=lambda x: len(x[0]), reverse=True):
         if kw in address_str:
             return coords
     return (34.6853, 135.5208)
 
-def calc_haversine_distance(lat1, lon1, lat2, lon2):
-    R = 6371.0
-    dlat = math.radians(lat2 - lat1)
-    dlon = math.radians(lon2 - lon1)
-    a = math.sin(dlat / 2)**2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2)**2
-    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-    return round(R * c * 1.2, 1)
+def calc_hubeny_distance_km(lat1, lon1, lat2, lon2):
+    """ヒュベニの公式による2点間楕円体距離（km）"""
+    rad = math.pi / 180.0
+    dy = (lat1 - lat2) * rad
+    dx = (lon1 - lon2) * rad
+    p = ((lat1 + lat2) / 2.0) * rad
+    a = 6378137.0
+    e2 = 0.0066943799901413165
+    w = math.sqrt(1.0 - e2 * math.sin(p) * math.sin(p))
+    m = (a * (1.0 - e2)) / (w * w * w)
+    n = a / w
+    d = math.sqrt((dy * m) ** 2 + (dx * n * math.cos(p)) ** 2)
+    return d / 1000.0
+
+@st.cache_data(show_spinner=False)
+def get_osrm_road_distances_from_origin(origin_lat, origin_lng):
+    """
+    20261127_売上試算ツール.html と同じ OSRM Table API を使用し、
+    出発地（origin_lat, origin_lng）から全72市区町村までの実道路ルート走行距離（km）を一括取得する。
+    APIタイムアウト・制限時はヒュベニ楕円体距離 × 1.28 の道路迂回推計に自動フォールバック。
+    """
+    city_names = list(MUNICIPAL_HALL_COORDS.keys())
+    dest_coords = [MUNICIPAL_HALL_COORDS[c] for c in city_names]
+
+    coords_param = ";".join(
+        [f"{origin_lng},{origin_lat}"] + [f"{lng},{lat}" for (lat, lng) in dest_coords]
+    )
+    url = f"https://router.project-osrm.org/table/v1/driving/{coords_param}?sources=0&annotations=distance"
+
+    result_map = {}
+    used_osrm = False
+    try:
+        resp = requests.get(url, timeout=10)
+        if resp.status_code == 200:
+            data = resp.json()
+            if data.get("code") == "Ok" and data.get("distances") and len(data["distances"][0]) > 1:
+                raw_distances = data["distances"][0][1:]
+                for idx, c_name in enumerate(city_names):
+                    dist_m = raw_distances[idx] if idx < len(raw_distances) else None
+                    if dist_m is not None:
+                        result_map[c_name] = round((float(dist_m) / 1000.0), 1)
+                    else:
+                        d_lat, d_lng = dest_coords[idx]
+                        straight = calc_hubeny_distance_km(origin_lat, origin_lng, d_lat, d_lng)
+                        result_map[c_name] = round(straight * 1.28, 1)
+                used_osrm = True
+    except Exception:
+        used_osrm = False
+
+    if not used_osrm:
+        for c_name, (d_lat, d_lng) in MUNICIPAL_HALL_COORDS.items():
+            straight = calc_hubeny_distance_km(origin_lat, origin_lng, d_lat, d_lng)
+            result_map[c_name] = round(straight * 1.28, 1)
+
+    return result_map
+
+def get_road_distance_km(origin_lat, origin_lng, city_name, municipal_coords):
+    """出発地座標と到着市区町村名から実道路ルート距離（km）を取得"""
+    dist_map = get_osrm_road_distances_from_origin(round(float(origin_lat), 6), round(float(origin_lng), 6))
+    if city_name in dist_map:
+        return dist_map[city_name]
+    c_lat, c_lon = municipal_coords.get(city_name, (34.6853, 135.5208))
+    straight = calc_hubeny_distance_km(origin_lat, origin_lng, c_lat, c_lon)
+    return round(straight * 1.28, 1)
 
 def parse_pattern_num(val):
     s = str(val).strip()
@@ -456,10 +528,8 @@ def get_bulk_only_fill_color(bulk_comp, bulk_off, j_cmap, t_cmap):
 
     return (255, 255, 255), None
 
-# 4. 距離・トンキロ算出関数
+# 4. 実道路ルート距離・トンキロ算出関数
 def compute_distance_and_tonkm(city_name, bulk_comp, bulk_off, j_indiv_off, t_indiv_off, wt_j_kg, wt_t_kg, office_info, municipal_coords):
-    c_lat, c_lon = municipal_coords.get(city_name, (34.6853, 135.5208))
-    
     if bulk_comp in ['なし', '-', 'nan', 'None', '']:
         bulk_off = '-'
 
@@ -477,7 +547,7 @@ def compute_distance_and_tonkm(city_name, bulk_comp, bulk_off, j_indiv_off, t_in
         c_prefix = bulk_comp if bulk_comp in ['J社', 'T社'] else 'J社'
         coords = lookup_coords(c_prefix, bulk_off)
         if coords:
-            dist = calc_haversine_distance(coords[0], coords[1], c_lat, c_lon)
+            dist = get_road_distance_km(coords[0], coords[1], city_name, municipal_coords)
             dist_j = dist
             dist_t = dist
         else:
@@ -486,13 +556,13 @@ def compute_distance_and_tonkm(city_name, bulk_comp, bulk_off, j_indiv_off, t_in
     else:
         if j_indiv_off != '-' and j_indiv_off is not None:
             j_coords = lookup_coords('J社', j_indiv_off)
-            dist_j = calc_haversine_distance(j_coords[0], j_coords[1], c_lat, c_lon) if j_coords else 0.0
+            dist_j = get_road_distance_km(j_coords[0], j_coords[1], city_name, municipal_coords) if j_coords else 0.0
         else:
             dist_j = 0.0
             
         if t_indiv_off != '-' and t_indiv_off is not None:
             t_coords = lookup_coords('T社', t_indiv_off)
-            dist_t = calc_haversine_distance(t_coords[0], t_coords[1], c_lat, c_lon) if t_coords else 0.0
+            dist_t = get_road_distance_km(t_coords[0], t_coords[1], city_name, municipal_coords) if t_coords else 0.0
         else:
             dist_t = 0.0
             
@@ -528,9 +598,9 @@ for p_idx in [1, 2, 3, 4]:
     if key_name not in st.session_state:
         st.session_state[key_name] = build_initial_scenario_df(EXISTING_OFFICES_INFO).copy(deep=True)
 
-# 全体最適化エンジン（J社廃止候補＝京都除外・固定指定対応、T社廃止＝指定対応、設置候補地除外対応）
-@st.cache_data
-def solve_optimal_scenario_v4(
+# 全体最適化エンジン（実道路ルート距離を使用、J社廃止候補＝京都除外・固定指定対応、T社廃止＝指定対応）
+@st.cache_data(show_spinner="実道路ルート距離による全体最適解を解析中...")
+def solve_optimal_scenario_v5_road(
     df_j_in,
     df_t_in,
     exclude_cities=(),
@@ -559,31 +629,33 @@ def solve_optimal_scenario_v4(
         is_j_sub = ('委託' in off_j_def) or (str(df_j_in.loc[i, 'J社外部委託地域']).strip() == '◯' if 'J社外部委託地域' in df_j_in.columns else False)
         is_t_sub = ('委託' in off_t_def) or (str(df_t_in.loc[i, 'T社外部委託地域']).strip() == '◯' if 'T社外部委託地域' in df_t_in.columns else False)
         
-        c_lat, c_lon = MUNICIPAL_HALL_COORDS.get(c_name, (34.6853, 135.5208))
         cities.append({
             'code': c_code, 'name': c_name, 'wt_j': wt_j, 'wt_t': wt_t,
-            'lat': c_lat, 'lon': c_lon,
             'orig_j': off_j_def, 'orig_t': off_t_def,
             'is_j_sub': is_j_sub, 'is_t_sub': is_t_sub
         })
+
+    # 既存営業所からの実道路ルート距離テーブルを事前取得
+    existing_road_maps = {}
+    for (comp_k, off_k), info_v in EXISTING_OFFICES_INFO.items():
+        lat_o, lng_o = info_v['coords']
+        existing_road_maps[(comp_k, off_k)] = get_osrm_road_distances_from_origin(lat_o, lng_o)
 
     for candidate_city, cand_coords in MUNICIPAL_HALL_COORDS.items():
         if candidate_city in exclude_cities:
             continue
 
+        cand_road_map = get_osrm_road_distances_from_origin(cand_coords[0], cand_coords[1])
+
         for j_close in j_close_candidates:
-            
-            active_j_offices = {k[1]: v['coords'] for k, v in EXISTING_OFFICES_INFO.items() if k[0] == 'J社' and k[1] != j_close}
-            active_j_offices[j_new_name] = cand_coords
-            
-            active_t_offices = {k[1]: v['coords'] for k, v in EXISTING_OFFICES_INFO.items() if k[0] == 'T社' and k[1] != t_close_fixed}
-            active_t_offices[t_new_name] = cand_coords
+            active_j_names = [k[1] for k in EXISTING_OFFICES_INFO.keys() if k[0] == 'J社' and k[1] != j_close] + [j_new_name]
+            active_t_names = [k[1] for k in EXISTING_OFFICES_INFO.keys() if k[0] == 'T社' and k[1] != t_close_fixed] + [t_new_name]
             
             total_tk = 0.0
             city_assignments = []
             
             for c_item in cities:
-                c_lat, c_lon = c_item['lat'], c_item['lon']
+                c_name = c_item['name']
                 wt_j_ton = c_item['wt_j'] / 1000.0
                 wt_t_ton = c_item['wt_t'] / 1000.0
                 is_j_sub = c_item['is_j_sub']
@@ -592,32 +664,42 @@ def solve_optimal_scenario_v4(
                 if is_j_sub:
                     j_ind_candidate = c_item['orig_j']
                     orig_j_clean = j_ind_candidate.replace('(委託)', '').strip()
-                    j_coords = active_j_offices.get(orig_j_clean, EXISTING_OFFICES_INFO.get(('J社', orig_j_clean), {}).get('coords'))
-                    best_j_dist = calc_haversine_distance(j_coords[0], j_coords[1], c_lat, c_lon) if j_coords else 0.0
+                    best_j_dist = existing_road_maps.get(('J社', orig_j_clean), {}).get(c_name, 0.0)
                 else:
                     j_ind_candidate, best_j_dist = min(
-                        ((off, calc_haversine_distance(coords[0], coords[1], c_lat, c_lon)) for off, coords in active_j_offices.items()),
+                        (
+                            (
+                                off,
+                                cand_road_map.get(c_name, 0.0) if off == j_new_name else existing_road_maps.get(('J社', off), {}).get(c_name, 0.0)
+                            )
+                            for off in active_j_names
+                        ),
                         key=lambda x: x[1]
                     )
 
                 if is_t_sub:
                     t_ind_candidate = c_item['orig_t']
                     orig_t_clean = t_ind_candidate.replace('(委託)', '').strip()
-                    t_coords = active_t_offices.get(orig_t_clean, EXISTING_OFFICES_INFO.get(('T社', orig_t_clean), {}).get('coords'))
-                    best_t_dist = calc_haversine_distance(t_coords[0], t_coords[1], c_lat, c_lon) if t_coords else 0.0
+                    best_t_dist = existing_road_maps.get(('T社', orig_t_clean), {}).get(c_name, 0.0)
                 else:
                     t_ind_candidate, best_t_dist = min(
-                        ((off, calc_haversine_distance(coords[0], coords[1], c_lat, c_lon)) for off, coords in active_t_offices.items()),
+                        (
+                            (
+                                off,
+                                cand_road_map.get(c_name, 0.0) if off == t_new_name else existing_road_maps.get(('T社', off), {}).get(c_name, 0.0)
+                            )
+                            for off in active_t_names
+                        ),
                         key=lambda x: x[1]
                     )
                 
                 tk_indiv = (best_j_dist * wt_j_ton) + (best_t_dist * wt_t_ton)
 
                 if not is_j_sub and not is_t_sub:
-                    dist_bulk_j = calc_haversine_distance(cand_coords[0], cand_coords[1], c_lat, c_lon)
+                    dist_bulk_j = cand_road_map.get(c_name, 0.0)
                     tk_bulk_j = dist_bulk_j * (wt_j_ton + wt_t_ton)
                     
-                    dist_bulk_t = calc_haversine_distance(cand_coords[0], cand_coords[1], c_lat, c_lon)
+                    dist_bulk_t = cand_road_map.get(c_name, 0.0)
                     tk_bulk_t = dist_bulk_t * (wt_j_ton + wt_t_ton)
                     
                     min_c_tk = min(tk_indiv, tk_bulk_j, tk_bulk_t)
@@ -641,7 +723,6 @@ def solve_optimal_scenario_v4(
                     
                 tk_j_c = round(dj * wt_j_ton, 2)
                 tk_t_c = round(dt * wt_t_ton, 2)
-                # 委託分はトンキロ合計に含めない
                 if not is_j_sub:
                     total_tk += tk_j_c
                 if not is_t_sub:
@@ -671,19 +752,19 @@ def solve_optimal_scenario_v4(
     return best_config
 
 # 最適解1〜5の計算
-best_opt_res = solve_optimal_scenario_v4(
+best_opt_res = solve_optimal_scenario_v5_road(
     df_j, df_t, exclude_cities=(), j_new_name='J社最適', t_new_name='T社最適', j_close_fixed=None, t_close_fixed='東大阪'
 )
-best_opt2_res = solve_optimal_scenario_v4(
+best_opt2_res = solve_optimal_scenario_v5_road(
     df_j, df_t, exclude_cities=('東大阪市',), j_new_name='J社最適2', t_new_name='T社最適2', j_close_fixed=None, t_close_fixed='東大阪'
 )
-best_opt3_res = solve_optimal_scenario_v4(
+best_opt3_res = solve_optimal_scenario_v5_road(
     df_j, df_t, exclude_cities=(), j_new_name='J社最適3', t_new_name='T社最適3', j_close_fixed='松原', t_close_fixed='東大阪'
 )
-best_opt4_res = solve_optimal_scenario_v4(
+best_opt4_res = solve_optimal_scenario_v5_road(
     df_j, df_t, exclude_cities=('東大阪市',), j_new_name='J社最適4', t_new_name='T社最適4', j_close_fixed='東大阪', t_close_fixed='東大阪'
 )
-best_opt5_res = solve_optimal_scenario_v4(
+best_opt5_res = solve_optimal_scenario_v5_road(
     df_j, df_t, exclude_cities=(), j_new_name='J社最適5', t_new_name='T社最適5', j_close_fixed='貝塚', t_close_fixed='泉佐野'
 )
 
@@ -920,7 +1001,7 @@ display_cols = [
     'T社 距離(km)', 'T社 配達重量(kg)', 'T社 トンキロ(t・km)'
 ]
 
-# ① 全体サマリー用：委託分を除いたトンキロと配達重量の集計共通ヘルパー関数
+# 全体サマリー用：委託分を除いたトンキロと配達重量の集計共通ヘルパー関数
 def calc_company_stats_excluding_subcontract(df_in, label_name, cur_j_tk_ref=None, cur_t_tk_ref=None):
     j_tk_s = 0.0; t_tk_s = 0.0
     j_wt_s = 0.0; t_wt_s = 0.0
@@ -978,7 +1059,7 @@ CUR_COMB_TK_OWN = CUR_J_TK_OWN + CUR_T_TK_OWN
 for p_idx in [1, 2, 3, 4]:
     tab_obj = tabs[p_idx + 1]
     with tab_obj:
-        st.subheader(f"📝 案{p_idx}：市町村別・受持選択テーブル")
+        st.subheader(f"📝 案{p_idx}：市町村別・受持選択テーブル（実道路ルート距離算出）")
         st.caption(f"※ 案{p_idx} の設定を行います。所在地住所を入力して登録すると、J社（J社案{p_idx}）とT社（T社案{p_idx}）の新規営業所が一括登録されます。")
         
         p_custom_offices = st.session_state[f"custom_offices_p{p_idx}"]
@@ -1021,7 +1102,7 @@ for p_idx in [1, 2, 3, 4]:
 
         curr_p_df = st.session_state[f"table_data_p{p_idx}"]
         
-        recalc_clicked = st.button(f"🔄 案{p_idx} の配達支店変更を反映", type="primary", key=f"btn_recalc_p{p_idx}", use_container_width=True)
+        recalc_clicked = st.button(f"🔄 案{p_idx} の配達支店変更を反映（実道路ルート再計算）", type="primary", key=f"btn_recalc_p{p_idx}", use_container_width=True)
 
         edited_p_df = st.data_editor(
             curr_p_df[display_cols],
@@ -1066,7 +1147,7 @@ for p_idx in [1, 2, 3, 4]:
                 curr_p_df.at[idx, 'T社 トンキロ(t・km)'] = tkt
                 
             st.session_state[f"table_data_p{p_idx}"] = curr_p_df
-            st.success(f"案{p_idx} の距離およびトンキロを最新表示に再計算しました！")
+            st.success(f"案{p_idx} の実道路ルート距離およびトンキロを最新表示に再計算しました！")
             st.rerun()
 
         p_active = []
@@ -1223,7 +1304,7 @@ def render_optimal_tab_content(opt_res, title_label, subtitle_note, j_new_label,
         opt_tk_tot = opt_res['total_tk']
         diff_opt = CUR_COMB_TK_OWN - opt_tk_tot
         pct_opt = round((diff_opt / CUR_COMB_TK_OWN * 100), 1) if CUR_COMB_TK_OWN > 0 else 0.0
-        st.success(f"🏆 **最適化合計トンキロ（委託分除く）:**\n\n**{opt_tk_tot:,.2f} ton-km**\n\n(現状比 削減: {diff_opt:,.1f} ton-km / {pct_opt:+.1f}%)")
+        st.success(f"🏆 **最適化合計トンキロ（委託分除く・実道路ルート）:**\n\n**{opt_tk_tot:,.2f} ton-km**\n\n(現状比 削減: {diff_opt:,.1f} ton-km / {pct_opt:+.1f}%)")
 
     st.markdown("---")
     st.markdown("#### 📋 市区町村別 受持割り当て一覧")
@@ -1324,7 +1405,7 @@ with tabs[6]:
     opt_map_image, opt_bulk_map_image, opt_legend_info = render_optimal_tab_content(
         best_opt_res,
         "⭐ トンキロ最小化：全体最適解（J社廃止＝京都除外 / T社廃止＝東大阪）",
-        "J社廃止拠点から「京都」を除外し、T社廃止拠点を「東大阪」に固定（委託エリアは変更なし）した上で全体トンキロが最小となる最適配置です。",
+        "J社廃止拠点から「京都」を除外し、T社廃止拠点を「東大阪」に固定（委託エリアは変更なし）した上で実道路ルートに基づく全体トンキロが最小となる最適配置です。",
         "J社最適",
         "T社最適"
     )
@@ -1344,7 +1425,7 @@ with tabs[8]:
     opt3_map_image, opt3_bulk_map_image, opt3_legend_info = render_optimal_tab_content(
         best_opt3_res,
         "⭐ トンキロ最小化：全体最適解３（T社「東大阪」＆ J社「松原」廃止）",
-        "T社廃止拠点を「東大阪」、J社廃止拠点を「松原」に固定（委託エリアは変更なし）した上で全体トンキロが最小となる最適配置です。",
+        "T社廃止拠点を「東大阪」、J社廃止拠点を「松原」に固定（委託エリアは変更なし）した上で実道路ルートに基づく全体トンキロが最小となる最適配置です。",
         "J社最適3",
         "T社最適3"
     )
@@ -1364,15 +1445,15 @@ with tabs[10]:
     opt5_map_image, opt5_bulk_map_image, opt5_legend_info = render_optimal_tab_content(
         best_opt5_res,
         "⭐ トンキロ最小化：全体最適解５（T社「泉佐野」＆ J社「貝塚」廃止）",
-        "T社廃止拠点を「泉佐野」、J社廃止拠点を「貝塚」に固定（委託エリアは変更なし）した上で全体トンキロが最小となる最適配置です。",
+        "T社廃止拠点を「泉佐野」、J社廃止拠点を「貝塚」に固定（委託エリアは変更なし）した上で実道路ルートに基づく全体トンキロが最小となる最適配置です。",
         "J社最適5",
         "T社最適5"
     )
 
-# タブ1: ① 全体サマリー ＆ 現状 vs 4つの変更案 ＋ 最適解1〜5 比較（※トンキロはすべて委託分を除外）
+# タブ1: 全体サマリー ＆ 現状 vs 4つの変更案 ＋ 最適解1〜5 比較（※トンキロはすべて委託分を除外）
 with tabs[0]:
     st.subheader("📈 会社毎の「現状」vs「4つの変更案（案1〜案4）」vs「最適解1〜5」一括比較サマリー")
-    st.caption("※ トンキロの合計は外部委託（委託）分を除外した自社営業所のみの合計値です。")
+    st.caption("※ 実道路ルート距離に基づき算出しています。トンキロの合計は外部委託（委託）分を除外した自社営業所のみの合計値です。")
 
     summary_rows = list(cur_base_stats_global)
 
@@ -1520,7 +1601,7 @@ with tabs[0]:
         ws_map['A1'] = "🗺️ 大阪府 市区町村別受持選択 白地図エリアマップ（案1〜案4・最適解1〜5 比較一覧）"
         ws_map['A1'].font = Font(name='BIZ UDPゴシック', size=11, bold=True)
         
-        ws_map['A3'] = "【全体トンキロ比較対比表（現状 vs 案1〜案4 vs 最適解1〜5）※委託分除く】"
+        ws_map['A3'] = "【全体トンキロ比較対比表（現状 vs 案1〜案4 vs 最適解1〜5）※委託分除く・実道路ルート】"
         ws_map['A3'].font = Font(name='BIZ UDPゴシック', size=11, bold=True)
         
         map_headers = ['パターン', 'J社 トンキロ(t・km)', 'T社 トンキロ(t・km)', '合計 トンキロ(t・km)', '合計 削減量', '合計 削減率(%)']
@@ -1687,7 +1768,7 @@ with tabs[0]:
         for hidden_col in hidden_cols_all:
             ws_map.column_dimensions[hidden_col].hidden = True
 
-        # ② シート「営業所別集計比較」の出力追加（※トンキロ合計では委託分を除外）
+        # シート「営業所別集計比較」の出力追加（※トンキロ合計では委託分を除外）
         base_j_offices_ex = sorted(list(set(normalize_office_name(x) for x in df_j['J社営業所名'].dropna().astype(str).tolist())))
         base_t_offices_ex = sorted(list(set(normalize_office_name(x) for x in df_t['T社営業所名'].dropna().astype(str).tolist())))
 
@@ -1786,7 +1867,6 @@ with tabs[0]:
             })
             
             df_sub = pd.DataFrame(rows)
-            # ② トンキロ集計の場合は「委託」行を合計から完全に除外
             if is_weight:
                 df_for_tot = df_sub
             else:
@@ -1868,7 +1948,7 @@ with tabs[0]:
 
     st.markdown("---")
     # J社＋T社「全体合計」トンキロ比較メトリック（上段: 現状・案1〜4 / 下段: 最適解1〜5）
-    st.markdown("### 🚚 J社 ＋ T社 全体合計：現状 vs 4案 vs 最適解1〜5のトンキロ比較（※委託分除く）")
+    st.markdown("### 🚚 J社 ＋ T社 全体合計：現状 vs 4案 vs 最適解1〜5のトンキロ比較（※委託分除く・実道路ルート）")
     cols_comb_top = st.columns(5)
     for idx in range(5):
         row_c = comb_summary_df.iloc[idx]
