@@ -133,103 +133,6 @@ EXISTING_OFFICES_INFO = {
     ('T社', '京都'): {'address': '京都府京都市伏見区横大路一本木22', 'coords': (34.9283, 135.7483)},
 }
 
-FULL_CITY_COORDS_LOOKUP = {
-    '東大阪市': (34.6793, 135.6009), '東大阪': (34.6793, 135.6009),
-    '大阪市都島区': (34.7024, 135.5276), '都島区': (34.7024, 135.5276), '都島': (34.7024, 135.5276),
-    '大阪市福島区': (34.6926, 135.4728), '福島区': (34.6926, 135.4728),
-    '大阪市此花区': (34.6826, 135.4536), '此花区': (34.6826, 135.4536),
-    '大阪市西区': (34.6756, 135.4861), '大阪市港区': (34.6641, 135.4612),
-    '大阪市大正区': (34.6524, 135.4706), '大正区': (34.6524, 135.4706),
-    '大阪市天王寺区': (34.6552, 135.5197), '天王寺区': (34.6552, 135.5197), '天王寺': (34.6552, 135.5197),
-    '大阪市浪速区': (34.6594, 135.4998), '浪速区': (34.6594, 135.4998),
-    '大阪市西淀川区': (34.7124, 135.4566), '西淀川区': (34.7124, 135.4566),
-    '大阪市東淀川区': (34.7393, 135.5349), '東淀川区': (34.7393, 135.5349),
-    '大阪市東成区': (34.6687, 135.5471), '東成区': (34.6687, 135.5471),
-    '大阪市生野区': (34.6548, 135.5401), '生野区': (34.6548, 135.5401),
-    '大阪市旭区': (34.7212, 135.5434), '大阪市城東区': (34.6997, 135.5446),
-    '城東区': (34.6997, 135.5446), '大阪市阿倍野区': (34.6391, 135.5186),
-    '阿倍野区': (34.6391, 135.5186), '阿倍野': (34.6391, 135.5186),
-    '大阪市住吉区': (34.6085, 135.4963), '大阪市東住吉区': (34.6226, 135.5276),
-    '東住吉区': (34.6226, 135.5276), '大阪市西成区': (34.6361, 135.4939),
-    '西成区': (34.6361, 135.4939), '大阪市淀川区': (34.7209, 135.4836),
-    '淀川区': (34.7209, 135.4836), '大阪市鶴見区': (34.7036, 135.5714),
-    '鶴見区': (34.7036, 135.5714), '大阪市住之江区': (34.6096, 135.4827),
-    '住之江区': (34.6096, 135.4827), '住之江': (34.6096, 135.4827),
-    '大阪市平野区': (34.6214, 135.5489), '平野区': (34.6214, 135.5489),
-    '大阪市北区': (34.7056, 135.5103), '大阪市中央区': (34.6817, 135.5101),
-    '堺市堺区': (34.5733, 135.4831), '堺区': (34.5733, 135.4831),
-    '堺市中区': (34.5372, 135.4941), '堺市東区': (34.5349, 135.5335),
-    '堺市西区': (34.5446, 135.4622), '堺市南区': (34.4926, 135.5021),
-    '堺市北区': (34.5664, 135.5141), '堺市美原区': (34.5269, 135.5583),
-    '美原区': (34.5269, 135.5583), '美原': (34.5269, 135.5583),
-    '岸和田市': (34.4606, 135.3714), '岸和田': (34.4606, 135.3714),
-    '豊中市': (34.7814, 135.4697), '豊中': (34.7814, 135.4697),
-    '池田市': (34.8219, 135.4283), '池田': (34.8219, 135.4283),
-    '吹田市': (34.7614, 135.5156), '吹田': (34.7614, 135.5156),
-    '泉大津市': (34.5027, 135.4063), '泉大津': (34.5027, 135.4063),
-    '高槻市': (34.8482, 135.6169), '高槻': (34.8482, 135.6169),
-    '貝塚市': (34.4426, 135.3578), '貝塚': (34.4426, 135.3578),
-    '守口市': (34.7358, 135.5639), '守口': (34.7358, 135.5639),
-    '枚方市': (34.8143, 135.6503), '枚方': (34.8143, 135.6503),
-    '茨木市': (34.8163, 135.5685), '茨木': (34.8163, 135.5685),
-    '八尾市': (34.6269, 135.6008), '八尾': (34.6269, 135.6008),
-    '泉佐野市': (34.4083, 135.3282), '泉佐野': (34.4083, 135.3282),
-    '富田林市': (34.5008, 135.5978), '富田林': (34.5008, 135.5978),
-    '寝屋川市': (34.7661, 135.6279), '寝屋川': (34.7661, 135.6279),
-    '河内長野市': (34.4558, 135.5636), '河内長野': (34.4558, 135.5636),
-    '松原市': (34.5777, 135.5517), '松原': (34.5777, 135.5517),
-    '大東市': (34.7118, 135.6238), '大東': (34.7118, 135.6238),
-    '和泉市': (34.4842, 135.4253), '和泉': (34.4842, 135.4253),
-    '箕面市': (34.8269, 135.4706), '箕面': (34.8269, 135.4706),
-    '柏原市': (34.5786, 135.6258), '柏原': (34.5786, 135.6258),
-    '羽曳野市': (34.5582, 135.6064), '羽曳野': (34.5582, 135.6064),
-    '門真市': (34.7392, 135.5867), '門真': (34.7392, 135.5867),
-    '摂津市': (34.7779, 135.5619), '摂津': (34.7779, 135.5619),
-    '高石市': (34.5214, 135.4414), '高石': (34.5214, 135.4414),
-    '藤井寺市': (34.5739, 135.5967), '藤井寺': (34.5739, 135.5967),
-    '泉南市': (34.3658, 135.2736), '泉南': (34.3658, 135.2736),
-    '四條畷市': (34.7369, 135.6419), '四條畷': (34.7369, 135.6419),
-    '交野市': (34.7878, 135.6806), '交野': (34.7878, 135.6806),
-    '大阪狭山市': (34.5036, 135.5542), '大阪狭山': (34.5036, 135.5542),
-    '阪南市': (34.3592, 135.2403), '阪南': (34.3592, 135.2403),
-    '島本町': (34.8837, 135.6626), '島本': (34.8837, 135.6626),
-    '豊能町': (34.9333, 135.4836), '豊能': (34.9333, 135.4836),
-    '能勢町': (34.9678, 135.4116), '能勢': (34.9678, 135.4116),
-    '忠岡町': (34.4867, 135.3917), '忠岡': (34.4867, 135.3917),
-    '熊取町': (34.4036, 135.3539), '熊取': (34.4036, 135.3539),
-    '田尻町': (34.3986, 135.2914), '田尻': (34.3986, 135.2914),
-    '岬町': (34.3168, 135.1462), '太子町': (34.5222, 135.6489),
-    '河南町': (34.4883, 135.6358), '千早赤阪村': (34.4569, 135.6189),
-    '千早赤阪': (34.4569, 135.6189), '尼崎市': (34.7083, 135.4083),
-    '尼崎': (34.7083, 135.4083), '神戸市': (34.6901, 135.1955),
-    '神戸': (34.6901, 135.1955), '西宮市': (34.7376, 135.3414),
-    '西宮': (34.7376, 135.3414), '京都市': (34.9858, 135.7583),
-    '京都': (34.9858, 135.7583), '堺市': (34.5733, 135.4831),
-    '堺': (34.5733, 135.4831), '大阪市': (34.6817, 135.5101),
-    '大阪': (34.6817, 135.5101)
-}
-
-def geocode_address_precise(address_str):
-    if not address_str:
-        return (34.6817, 135.5101)
-    try:
-        res = requests.get(
-            "https://msearch.gsi.go.jp/address-search/AddressSearch",
-            params={"q": address_str},
-            timeout=5
-        )
-        if res.status_code == 200:
-            data = res.json()
-            if isinstance(data, list) and len(data) > 0 and "geometry" in data[0]:
-                lng, lat = data[0]["geometry"]["coordinates"]
-                return (round(float(lat), 6), round(float(lng), 6))
-    except Exception:
-        pass
-    for kw, coords in sorted(FULL_CITY_COORDS_LOOKUP.items(), key=lambda x: len(x[0]), reverse=True):
-        if kw in address_str:
-            return coords
-    return (34.6817, 135.5101)
-
 def calc_hubeny_distance_km(lat1, lon1, lat2, lon2):
     """ヒュベニの公式による2点間楕円体距離（km）"""
     rad = math.pi / 180.0
@@ -363,16 +266,17 @@ for _i in range(len(df_j)):
 # 取り込み前のファイル事前ダウンロードボタンの設置
 st.sidebar.markdown("---")
 st.sidebar.header("📄 入力用Excelファイルの準備")
-st.sidebar.caption("設定変更や一括取り込みを行う前に、テンプレートや基本データを事前にダウンロードできます。")
+st.sidebar.caption("「新規営業所一覧」シートのC列に緯度・D列に経度を入力することで、座標から直接実運送距離を算出できます。")
 
 def create_full_import_template(df_j_in, df_t_in):
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine='openpyxl') as t_writer:
+        # C列＝緯度、D列＝経度 となるテンプレート構成
         df_cust_sample = pd.DataFrame([
-            {'対象パターン': '案1', '所在地住所': '大阪府茨木市駅前1-1-1'},
-            {'対象パターン': '案2', '所在地住所': '大阪府堺市堺区南瓦町3-1'},
-            {'対象パターン': '案3', '所在地住所': '大阪府東大阪市荒本北1-1-1'},
-            {'対象パターン': '案4', '所在地住所': '大阪府岸和田市岸城町7-1'},
+            {'対象パターン': '案1', '所在地住所（任意）': '大阪府茨木市駅前3-8-13', '緯度': 34.8163, '経度': 135.5685},
+            {'対象パターン': '案2', '所在地住所（任意）': '大阪府堺市堺区南瓦町3-1', '緯度': 34.5733, '経度': 135.4831},
+            {'対象パターン': '案3', '所在地住所（任意）': '大阪府東大阪市荒本北1-1-1', '緯度': 34.6793, '経度': 135.6009},
+            {'対象パターン': '案4', '所在地住所（任意）': '大阪府岸和田市岸城町7-1', '緯度': 34.4606, '経度': 135.3714},
         ])
         df_cust_sample.to_excel(t_writer, sheet_name='新規営業所一覧', index=False)
         
@@ -398,7 +302,7 @@ def create_full_import_template(df_j_in, df_t_in):
     return buf.getvalue()
 
 st.sidebar.download_button(
-    label="📄 一括取り込み用Excelテンプレートをダウンロード（現行営業所参照・案1〜4全シート付き）",
+    label="📄 一括取り込み用Excelテンプレートをダウンロード（C列:緯度・D列:経度対応）",
     data=create_full_import_template(df_j, df_t),
     file_name="変更案設定_一括取り込み用テンプレート.xlsx",
     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -840,7 +744,7 @@ best_opt5_res = solve_optimal_scenario_v6_road(
     df_j, df_t, exclude_cities=(), j_new_name='J社最適5', t_new_name='T社最適5', j_close_fixed='貝塚', t_close_fixed='泉佐野'
 )
 
-# 変更案設定Excelファイルの取り込み処理
+# 変更案設定Excelファイルの取り込み処理（C列: 緯度, D列: 経度 から直接実道路ルート距離を算出）
 imported_scenario_file = st.sidebar.file_uploader("変更案設定Excelを選択 (案1〜4)", type=["xlsx"], key="scenario_excel_uploader")
 
 if imported_scenario_file is not None:
@@ -849,29 +753,54 @@ if imported_scenario_file is not None:
         
         if '新規営業所一覧' in xls_imp.sheet_names:
             df_imp_cust = pd.read_excel(xls_imp, sheet_name='新規営業所一覧')
+            cols_list = list(df_imp_cust.columns)
             for _, c_row in df_imp_cust.iterrows():
-                p_val = c_row.get('対象パターン', '')
-                c_addr = str(c_row.get('所在地住所', '')).strip()
+                p_val = c_row.iloc[0] if len(cols_list) > 0 else c_row.get('対象パターン', '')
+                c_addr = str(c_row.iloc[1]).strip() if len(cols_list) > 1 else str(c_row.get('所在地住所', '')).strip()
+                if c_addr in ['nan', 'None']:
+                    c_addr = ''
                 
+                # C列（インデックス2）に緯度、D列（インデックス3）に経度が入っている仕様に対応
+                lat_val = None
+                lng_val = None
+                if '緯度' in df_imp_cust.columns and '経度' in df_imp_cust.columns:
+                    lat_val = pd.to_numeric(c_row.get('緯度'), errors='coerce')
+                    lng_val = pd.to_numeric(c_row.get('経度'), errors='coerce')
+                if (lat_val is None or pd.isna(lat_val)) and len(cols_list) > 2:
+                    lat_val = pd.to_numeric(c_row.iloc[2], errors='coerce')
+                if (lng_val is None or pd.isna(lng_val)) and len(cols_list) > 3:
+                    lng_val = pd.to_numeric(c_row.iloc[3], errors='coerce')
+
                 p_nums = parse_pattern_num(p_val)
                 if not p_nums:
                     p_nums = [1, 2, 3, 4]
                     
-                if c_addr and c_addr != 'nan':
-                    coords = geocode_address_precise(c_addr)
+                if pd.notna(lat_val) and pd.notna(lng_val):
+                    coords = (round(float(lat_val), 6), round(float(lng_val), 6))
+                    disp_addr = c_addr if c_addr else f"緯度:{coords[0]}, 経度:{coords[1]}"
                     for p_num in p_nums:
                         j_name_auto = f"J社案{p_num}"
                         t_name_auto = f"T社案{p_num}"
                         
-                        existing_names = [x['name'] for x in st.session_state[f"custom_offices_p{p_num}"]]
-                        
-                        if j_name_auto not in existing_names:
+                        # 既存エントリがあれば座標を更新、なければ新規追加
+                        updated_j = False
+                        updated_t = False
+                        for item in st.session_state[f"custom_offices_p{p_num}"]:
+                            if item['name'] == j_name_auto:
+                                item['coords'] = coords
+                                item['address'] = disp_addr
+                                updated_j = True
+                            if item['name'] == t_name_auto:
+                                item['coords'] = coords
+                                item['address'] = disp_addr
+                                updated_t = True
+                        if not updated_j:
                             st.session_state[f"custom_offices_p{p_num}"].append({
-                                'company': 'J社', 'name': j_name_auto, 'address': c_addr, 'coords': coords
+                                'company': 'J社', 'name': j_name_auto, 'address': disp_addr, 'coords': coords
                             })
-                        if t_name_auto not in existing_names:
+                        if not updated_t:
                             st.session_state[f"custom_offices_p{p_num}"].append({
-                                'company': 'T社', 'name': t_name_auto, 'address': c_addr, 'coords': coords
+                                'company': 'T社', 'name': t_name_auto, 'address': disp_addr, 'coords': coords
                             })
 
         for p_i in [1, 2, 3, 4]:
@@ -886,7 +815,6 @@ if imported_scenario_file is not None:
                     p_off_info[(cust['company'], cust['name'])] = {'address': cust['address'], 'coords': cust['coords']}
                 
                 for idx, r_imp in df_imp_p.iterrows():
-                    c_code = r_imp.get('市町村コード')
                     c_name = str(r_imp.get('市町村名', '')).strip()
                     
                     match_idx = curr_p_df[curr_p_df['市町村名'] == c_name].index
@@ -908,7 +836,6 @@ if imported_scenario_file is not None:
                         if t_ind in ['nan', 'None', '']:
                             t_ind = '-'
                         
-                        # 元データで委託地域となっている営業所名に(委託)を補完
                         j_flag_orig, j_norm_orig = J_SUB_CITY_MAP.get(c_name, (False, j_ind))
                         if j_flag_orig and j_ind == j_norm_orig.replace('(委託)', ''):
                             j_ind = j_norm_orig
@@ -932,7 +859,7 @@ if imported_scenario_file is not None:
                         
                 st.session_state[f"table_data_p{p_i}"] = curr_p_df
 
-        st.sidebar.success("変更案設定Excel（案1〜4）を取り込みました！")
+        st.sidebar.success("変更案設定Excel（C列:緯度・D列:経度）を取り込み、実運送距離を再算出しました！")
     except Exception as e_imp:
         st.sidebar.error(f"Excel取り込みエラー: {e_imp}")
 
@@ -1146,7 +1073,7 @@ for p_idx in [1, 2, 3, 4]:
     tab_obj = tabs[p_idx + 1]
     with tab_obj:
         st.subheader(f"📝 案{p_idx}：市町村別・受持選択テーブル（実道路ルート距離算出）")
-        st.caption(f"※ 案{p_idx} の設定を行います。所在地住所を入力して登録すると、J社（J社案{p_idx}）とT社（T社案{p_idx}）の新規営業所が一括登録されます。")
+        st.caption(f"※ 案{p_idx} の設定を行います。緯度・経度を入力して登録すると、J社（J社案{p_idx}）とT社（T社案{p_idx}）の新規営業所が一括登録されます。")
         
         p_custom_offices = st.session_state[f"custom_offices_p{p_idx}"]
         
@@ -1157,33 +1084,46 @@ for p_idx in [1, 2, 3, 4]:
         for cust in p_custom_offices:
             p_office_info[(cust['company'], cust['name'])] = {'address': cust['address'], 'coords': cust['coords']}
         
-        st.markdown(f"##### ➕ 案{p_idx} 専用 新規営業所の登録（J社案{p_idx} / T社案{p_idx} 一括登録）")
-        col_addr_shared, col_btn_shared = st.columns([3, 1])
-        with col_addr_shared:
-            new_shared_addr = st.text_input("新規営業所 所在地住所 (J社・T社共通)", key=f"shared_off_addr_p{p_idx}", placeholder="例: 大阪府茨木市駅前1-1-1")
+        st.markdown(f"##### ➕ 案{p_idx} 専用 新規営業所の登録（緯度・経度指定で J社案{p_idx} / T社案{p_idx} 一括登録）")
+        col_lat_in, col_lng_in, col_addr_opt, col_btn_shared = st.columns([1.2, 1.2, 2.2, 1.4])
+        with col_lat_in:
+            new_lat_val = st.number_input("緯度 (C列対応)", value=34.6793, format="%.6f", step=0.001, key=f"shared_off_lat_p{p_idx}")
+        with col_lng_in:
+            new_lng_val = st.number_input("経度 (D列対応)", value=135.6009, format="%.6f", step=0.001, key=f"shared_off_lng_p{p_idx}")
+        with col_addr_opt:
+            new_shared_addr = st.text_input("所在地住所・メモ（任意）", key=f"shared_off_addr_p{p_idx}", placeholder="例: 大阪府東大阪市荒本北1-1-1")
         with col_btn_shared:
             st.write("")
             st.write("")
             if st.button(f"J社案{p_idx} / T社案{p_idx} を追加", key=f"btn_add_shared_p{p_idx}"):
-                if new_shared_addr:
-                    detected_coords = geocode_address_precise(new_shared_addr)
+                detected_coords = (round(float(new_lat_val), 6), round(float(new_lng_val), 6))
+                disp_addr = new_shared_addr.strip() if new_shared_addr.strip() else f"緯度:{detected_coords[0]}, 経度:{detected_coords[1]}"
+                
+                j_name_auto = f"J社案{p_idx}"
+                t_name_auto = f"T社案{p_idx}"
+                
+                updated_j = False
+                updated_t = False
+                for item in st.session_state[f"custom_offices_p{p_idx}"]:
+                    if item['name'] == j_name_auto:
+                        item['coords'] = detected_coords
+                        item['address'] = disp_addr
+                        updated_j = True
+                    if item['name'] == t_name_auto:
+                        item['coords'] = detected_coords
+                        item['address'] = disp_addr
+                        updated_t = True
+                if not updated_j:
+                    st.session_state[f"custom_offices_p{p_idx}"].append({
+                        'company': 'J社', 'name': j_name_auto, 'address': disp_addr, 'coords': detected_coords
+                    })
+                if not updated_t:
+                    st.session_state[f"custom_offices_p{p_idx}"].append({
+                        'company': 'T社', 'name': t_name_auto, 'address': disp_addr, 'coords': detected_coords
+                    })
                     
-                    j_name_auto = f"J社案{p_idx}"
-                    t_name_auto = f"T社案{p_idx}"
-                    
-                    existing_names = [x['name'] for x in st.session_state[f"custom_offices_p{p_idx}"]]
-                    
-                    if j_name_auto not in existing_names:
-                        st.session_state[f"custom_offices_p{p_idx}"].append({
-                            'company': 'J社', 'name': j_name_auto, 'address': new_shared_addr, 'coords': detected_coords
-                        })
-                    if t_name_auto not in existing_names:
-                        st.session_state[f"custom_offices_p{p_idx}"].append({
-                            'company': 'T社', 'name': t_name_auto, 'address': new_shared_addr, 'coords': detected_coords
-                        })
-                        
-                    st.success(f"案{p_idx} に 「{j_name_auto}」および「{t_name_auto}」（住所: {new_shared_addr}）を一括追加しました！")
-                    st.rerun()
+                st.success(f"案{p_idx} に 「{j_name_auto}」および「{t_name_auto}」（緯度: {detected_coords[0]}, 経度: {detected_coords[1]}）を登録しました！")
+                st.rerun()
         st.markdown("---")
 
         curr_p_df = st.session_state[f"table_data_p{p_idx}"]
@@ -1383,7 +1323,7 @@ def render_optimal_tab_content(opt_res, title_label, subtitle_note, j_new_label,
     
     col_opt_info1, col_opt_info2, col_opt_info3 = st.columns(3)
     with col_opt_info1:
-        st.info(f"📍 **新規営業所 設置地 (J社/T社共同):**\n\n**{opt_res['cand_city']}**（{opt_res['cand_address']}）")
+        st.info(f"📍 **新規営業所 設置地 (J社/T社共同):**\n\n**{opt_res['cand_city']}**（{opt_res['cand_address']} / 緯度:{opt_res['cand_coords'][0]}, 経度:{opt_res['cand_coords'][1]}）")
     with col_opt_info2:
         st.warning(f"廃止対象営業所:\n- 🔴 **J社 廃止拠点:** {opt_res['j_close']}\n- 🔵 **T社 廃止拠点:** {opt_res['t_close']}")
     with col_opt_info3:
@@ -1591,10 +1531,13 @@ with tabs[0]:
         for p_i in [1, 2, 3, 4]:
             p_custs = st.session_state[f"custom_offices_p{p_i}"]
             for c_item in p_custs:
+                lat_c, lng_c = c_item.get('coords', (None, None))
                 all_cust_rows.append({
                     '対象パターン': f'案{p_i}',
                     '担当会社': c_item['company'],
                     '新規営業所名': c_item['name'],
+                    '緯度': lat_c,
+                    '経度': lng_c,
                     '所在地住所': c_item['address']
                 })
                 
@@ -1606,16 +1549,21 @@ with tabs[0]:
             ('最適解５', 'J社最適5', 'T社最適5', best_opt5_res),
         ]
         for pat_n, j_n, t_n, res_obj in opt_cust_defs:
+            lat_o, lng_o = res_obj['cand_coords']
             all_cust_rows.append({
                 '対象パターン': pat_n,
                 '担当会社': 'J社',
                 '新規営業所名': j_n,
+                '緯度': lat_o,
+                '経度': lng_o,
                 '所在地住所': res_obj['cand_address']
             })
             all_cust_rows.append({
                 '対象パターン': pat_n,
                 '担当会社': 'T社',
                 '新規営業所名': t_n,
+                '緯度': lat_o,
+                '経度': lng_o,
                 '所在地住所': res_obj['cand_address']
             })
 
@@ -1663,7 +1611,9 @@ with tabs[0]:
         ws_cust.column_dimensions['A'].width = 13.5
         ws_cust.column_dimensions['B'].width = 9.6
         ws_cust.column_dimensions['C'].width = 13.9
-        ws_cust.column_dimensions['D'].width = 37.5
+        ws_cust.column_dimensions['D'].width = 13.5
+        ws_cust.column_dimensions['E'].width = 13.5
+        ws_cust.column_dimensions['F'].width = 37.5
 
         for sheet_item in ['現状', '案1', '案2', '案3', '案4', '最適解', '最適解２', '最適解３', '最適解４', '最適解５']:
             if sheet_item in wb.sheetnames:
@@ -2263,12 +2213,4 @@ with tabs[1]:
     col_tk1, col_tk2 = st.columns(2)
     with col_tk1:
         st.markdown("#### 🔴 J社 営業所別 トンキロ（t・km）比較表")
-        df_jtk_disp = build_company_tonkm_compare_df('J社', base_j_offices)
-        fmt_jtk = {c: '{:,.2f}' for c in df_jtk_disp.columns if c != '営業所名'}
-        st.dataframe(df_jtk_disp.style.format(fmt_jtk), use_container_width=True, hide_index=True)
-
-    with col_tk2:
-        st.markdown("#### 🔵 T社 営業所別 トンキロ（t・km）比較表")
-        df_ttk_disp = build_company_tonkm_compare_df('T社', base_t_offices)
-        fmt_ttk = {c: '{:,.2f}' for c in df_ttk_disp.columns if c != '営業所名'}
-        st.dataframe(df_ttk_disp.style.format(fmt_ttk), use_container_width=True, hide_index=True)
+        df_jtk_disp = build_company_tonkm_compare_df('J社', base_
