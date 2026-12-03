@@ -541,14 +541,12 @@ def get_city_fill_color_and_usage(bulk_comp, bulk_off, j_indiv, t_indiv, j_cmap,
         if clean_name in t_cmap: return ('T', clean_name, t_cmap[clean_name])
         return None
 
-    # 優先順位1: 一括担当営業所の色で塗りつぶし
     if bulk_off not in ['-', 'nan', 'None', '']:
         res = find_office_key_and_color(bulk_off, bulk_comp if bulk_comp in ['J社', 'T社'] else None)
         if res is not None:
             comp_code, off_key, color = res
             return color, (comp_code, off_key, color)
 
-    # 優先順位2: 一括担当営業所が「-」の場合でJ社個別、T社個別に入力がある場合
     has_j = j_indiv not in ['-', 'nan', 'None', '']
     has_t = t_indiv not in ['-', 'nan', 'None', '']
     
@@ -570,7 +568,6 @@ def get_city_fill_color_and_usage(bulk_comp, bulk_off, j_indiv, t_indiv, j_cmap,
             return res[2], ('T', res[1], res[2])
         return (37, 99, 235), ('T', t_indiv, (37, 99, 235))
 
-    # 優先順位3: J社個別、T社個別にも入力がない場合は灰色で塗りつぶし
     return (200, 200, 200), ('GRAY', '未割り当て（灰色）', (200, 200, 200))
 
 # 2) 一括担当営業所のみ色塗りする専用関数（一括担当以外のエリアは白塗り）
@@ -853,7 +850,6 @@ if imported_scenario_file is not None:
                 p_val = c_row.iloc[0] if len(cols_cust) > 0 else ''
                 c_addr = str(c_row.iloc[1]).strip() if len(cols_cust) > 1 and pd.notna(c_row.iloc[1]) else ''
                 
-                # C列（3列目）に緯度、D列（4列目）に経度が入っている場合はその緯度・経度を使用
                 lat_val = None
                 lng_val = None
                 if '緯度' in df_imp_cust.columns and '経度' in df_imp_cust.columns:
