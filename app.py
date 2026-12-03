@@ -1673,7 +1673,23 @@ with tabs[0]:
         hdr_font = Font(name='BIZ UDPゴシック', size=11, bold=False, color='FFFFFF')
         hdr_fill = PatternFill(start_color='C00000', end_color='C00000', fill_type='solid')
         data_font = Font(name='BIZ UDPゴシック', size=11, bold=False)
+        bold_data_font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+        yellow_highlight_fill = PatternFill(start_color='FFFF00', end_color='FFFF00', fill_type='solid')
+        red_highlight_font = Font(name='BIZ UDPゴシック', size=11, bold=True, color='FF0000')
+        total_row_fill = PatternFill(start_color='F2F2F2', end_color='F2F2F2', fill_type='solid')
+        diff_row_fill = PatternFill(start_color='FFF2CC', end_color='FFF2CC', fill_type='solid')
         border_thin = Border(left=Side(style='thin', color='D9D9D9'), right=Side(style='thin', color='D9D9D9'), top=Side(style='thin', color='D9D9D9'), bottom=Side(style='thin', color='D9D9D9'))
+
+        # 「現状」の各市町村受持比較基準辞書を作成（変更セル強調表示用）
+        baseline_city_assignments = {}
+        for _, r_base in base_0_df_global.iterrows():
+            c_key = str(r_base['市町村名']).strip()
+            baseline_city_assignments[c_key] = {
+                '市町村一括担当': str(r_base['市町村一括担当']).strip(),
+                '市町村一括担当営業所': normalize_office_name(r_base['市町村一括担当営業所']),
+                'J社個別': normalize_office_name(r_base['J社個別']),
+                'T社個別': normalize_office_name(r_base['T社個別']),
+            }
 
         all_sheet_names = ['新規営業所一覧', '現状', '案1', '案2', '案3', '案4', '最適解', '最適解２', '最適解３', '最適解４', '最適解５']
         for sheet_name in all_sheet_names:
@@ -1691,6 +1707,65 @@ with tabs[0]:
                     for cell in row:
                         cell.font = data_font
                         cell.border = border_thin
+
+        # ① 「現状」「案1」「案2」「案3」「案4」のM列に「合計トンキロ(t・km)」（=I+L）を算出
+        # ② 「案1」「案2」「案3」「案4」のN列に「現状との差異(t・km)」（=M-'現状'!M）を算出
+        for sheet_m in ['現状', '案1', '案2', '案3', '案4']:
+            if sheet_m in wb.sheetnames:
+                ws_m = wb[sheet_m]
+                max_r = ws_m.max_row
+                
+                # M列ヘッダー
+                c_m1 = ws_m.cell(row=1, column=13, value="合計トンキロ(t・km)")
+                c_m1.font = hdr_font
+                c_m1.fill = hdr_fill
+                c_m1.alignment = Alignment(horizontal='center', vertical='center')
+                c_m1.border = border_thin
+                ws_m.column_dimensions['M'].width = 21.0
+                
+                for r_idx in range(2, max_r + 1):
+                    c_m = ws_m.cell(row=r_idx, column=13, value=f"=I{r_idx}+L{r_idx}")
+                    c_m.font = data_font
+                    c_m.border = border_thin
+                    c_m.number_format = '#,##0.00'
+                
+                if sheet_m in ['案1', '案2', '案3', '案4']:
+                    # N列ヘッダー
+                    c_n1 = ws_m.cell(row=1, column=14, value="現状との差異(t・km)")
+                    c_n1.font = hdr_font
+                    c_n1.fill = hdr_fill
+                    c_n1.alignment = Alignment(horizontal='center', vertical='center')
+                    c_n1.border = border_thin
+                    ws_m.column_dimensions['N'].width = 21.5
+                    
+                    for r_idx in range(2, max_r + 1):
+                        c_n = ws_m.cell(row=r_idx, column=14, value=f"=M{r_idx}-'現状'!M{r_idx}")
+                        c_n.font = data_font
+                        c_n.border = border_thin
+                        c_n.number_format = '+#,##0.00;-#,##0.00;0.00'
+
+        # ③ 「案1」〜「案4」「最適解」〜「最適解５」で現状から受持が変更となったセルを「黄色塗りつぶし・赤文字」で明示
+        target_highlight_sheets = ['案1', '案2', '案3', '案4', '最適解', '最適解２', '最適解３', '最適解４', '最適解５']
+        for sheet_h in target_highlight_sheets:
+            if sheet_h in wb.sheetnames:
+                ws_h = wb[sheet_h]
+                for r_idx in range(2, ws_h.max_row + 1):
+                    c_name_cell = str(ws_h.cell(row=r_idx, column=2).value or '').strip()
+                    base_info = baseline_city_assignments.get(c_name_cell)
+                    if base_info:
+                        # C列(3): 市町村一括担当, D列(4): 市町村一括担当営業所, E列(5): J社個別, F列(6): T社個別
+                        col_field_map = [
+                            (3, '市町村一括担当'),
+                            (4, '市町村一括担当営業所'),
+                            (5, 'J社個別'),
+                            (6, 'T社個別')
+                        ]
+                        for col_num_h, field_key in col_field_map:
+                            cell_obj = ws_h.cell(row=r_idx, column=col_num_h)
+                            curr_val = normalize_office_name(cell_obj.value) if field_key != '市町村一括担当' else str(cell_obj.value or '').strip()
+                            if curr_val != base_info[field_key]:
+                                cell_obj.fill = yellow_highlight_fill
+                                cell_obj.font = red_highlight_font
 
         ws_cust = wb['新規営業所一覧']
         ws_cust.column_dimensions['A'].width = 13.5
@@ -1889,7 +1964,7 @@ with tabs[0]:
         for hidden_col in hidden_cols_all:
             ws_map.column_dimensions[hidden_col].hidden = True
 
-        # シート「営業所別集計比較」の出力追加（※トンキロ合計では委託分を除外）
+        # ④ & ⑤ シート「営業所別集計比較」の出力追加（総合計＝J社合計＋T社合計 ＆ 現状総合計との差異を追加）
         base_j_offices_ex = sorted(list(set(J_SUB_CITY_MAP[c][1] for c in J_SUB_CITY_MAP)))
         base_t_offices_ex = sorted(list(set(T_SUB_CITY_MAP[c][1] for c in T_SUB_CITY_MAP)))
 
@@ -2010,6 +2085,7 @@ with tabs[0]:
         ws_off = wb.create_sheet(title="営業所別集計比較")
         ws_off.views.sheetView[0].showGridLines = True
         
+        # 1. 配達重量（t）比較セクション
         ws_off['A1'] = "【1. 各営業所の「現状」vs「案1〜4」vs「最適解1〜5」合計配達重量（t）比較】"
         ws_off['A1'].font = Font(name='BIZ UDPゴシック', size=11, bold=True)
         
@@ -2022,9 +2098,16 @@ with tabs[0]:
             cell_h = ws_off.cell(row=4, column=col_i, value=col_name)
             cell_h.font = hdr_font; cell_h.fill = hdr_fill; cell_h.border = border_thin
         for r_i, r_val in df_j_w_ex.iterrows():
+            is_tot_r = (r_val['営業所名'] == '合計')
             for c_i, col_name in enumerate(df_j_w_ex.columns, 1):
                 cell_d = ws_off.cell(row=r_i+5, column=c_i, value=r_val[col_name])
-                cell_d.font = data_font; cell_d.border = border_thin
+                cell_d.font = bold_data_font if is_tot_r else data_font
+                if is_tot_r:
+                    cell_d.fill = total_row_fill
+                cell_d.border = border_thin
+                if c_i > 1:
+                    cell_d.number_format = '#,##0.00'
+        j_w_tot_row_idx = len(df_j_w_ex) + 4  # J社合計行番号
 
         row_start_t = len(df_j_w_ex) + 7
         ws_off.cell(row=row_start_t, column=1, value="🔵 T社 営業所別 配達重量（t）比較表").font = Font(name='BIZ UDPゴシック', size=11, bold=True)
@@ -2032,11 +2115,44 @@ with tabs[0]:
             cell_h = ws_off.cell(row=row_start_t+1, column=col_i, value=col_name)
             cell_h.font = hdr_font; cell_h.fill = hdr_fill; cell_h.border = border_thin
         for r_i, r_val in df_t_w_ex.iterrows():
+            is_tot_r = (r_val['営業所名'] == '合計')
             for c_i, col_name in enumerate(df_t_w_ex.columns, 1):
                 cell_d = ws_off.cell(row=row_start_t+2+r_i, column=c_i, value=r_val[col_name])
-                cell_d.font = data_font; cell_d.border = border_thin
+                cell_d.font = bold_data_font if is_tot_r else data_font
+                if is_tot_r:
+                    cell_d.fill = total_row_fill
+                cell_d.border = border_thin
+                if c_i > 1:
+                    cell_d.number_format = '#,##0.00'
+        t_w_tot_row_idx = row_start_t + 1 + len(df_t_w_ex)  # T社合計行番号
 
-        row_start_tk = row_start_t + len(df_t_w_ex) + 4
+        # ④ & ⑤ 配達重量：総合計（J社合計＋T社合計）行 と 現状との差異行を追加
+        w_grand_tot_row_idx = t_w_tot_row_idx + 2
+        w_diff_row_idx = w_grand_tot_row_idx + 1
+        ws_off.cell(row=w_grand_tot_row_idx, column=1, value="総合計（J社合計＋T社合計）").font = bold_data_font
+        ws_off.cell(row=w_grand_tot_row_idx, column=1).fill = total_row_fill
+        ws_off.cell(row=w_grand_tot_row_idx, column=1).border = border_thin
+
+        ws_off.cell(row=w_diff_row_idx, column=1, value="現状総合計との差異").font = bold_data_font
+        ws_off.cell(row=w_diff_row_idx, column=1).fill = diff_row_fill
+        ws_off.cell(row=w_diff_row_idx, column=1).border = border_thin
+
+        for c_i in range(2, len(df_j_w_ex.columns) + 1):
+            col_let_w = openpyxl.utils.get_column_letter(c_i)
+            c_gt = ws_off.cell(row=w_grand_tot_row_idx, column=c_i, value=f"={col_let_w}{j_w_tot_row_idx}+{col_let_w}{t_w_tot_row_idx}")
+            c_gt.font = bold_data_font
+            c_gt.fill = total_row_fill
+            c_gt.border = border_thin
+            c_gt.number_format = '#,##0.00'
+
+            c_df = ws_off.cell(row=w_diff_row_idx, column=c_i, value=f"={col_let_w}{w_grand_tot_row_idx}-$B${w_grand_tot_row_idx}")
+            c_df.font = bold_data_font
+            c_df.fill = diff_row_fill
+            c_df.border = border_thin
+            c_df.number_format = '+#,##0.00;-#,##0.00;0.00'
+
+        # 2. トンキロ（t・km）比較セクション
+        row_start_tk = w_diff_row_idx + 3
         ws_off.cell(row=row_start_tk, column=1, value="【2. 各営業所の「現状」vs「案1〜4」vs「最適解1〜5」合計トンキロ（t・km）比較（※合計欄は委託分除く）】").font = Font(name='BIZ UDPゴシック', size=11, bold=True)
         
         df_j_tk_ex = build_comp_ex_df('J社', base_j_offices_ex, is_weight=False)
@@ -2047,21 +2163,61 @@ with tabs[0]:
             cell_h = ws_off.cell(row=row_start_tk+3, column=col_i, value=col_name)
             cell_h.font = hdr_font; cell_h.fill = hdr_fill; cell_h.border = border_thin
         for r_i, r_val in df_j_tk_ex.iterrows():
+            is_tot_r = (r_val['営業所名'] == '合計')
             for c_i, col_name in enumerate(df_j_tk_ex.columns, 1):
                 cell_d = ws_off.cell(row=row_start_tk+4+r_i, column=c_i, value=r_val[col_name])
-                cell_d.font = data_font; cell_d.border = border_thin
+                cell_d.font = bold_data_font if is_tot_r else data_font
+                if is_tot_r:
+                    cell_d.fill = total_row_fill
+                cell_d.border = border_thin
+                if c_i > 1:
+                    cell_d.number_format = '#,##0.00'
+        j_tk_tot_row_idx = row_start_tk + 3 + len(df_j_tk_ex)  # J社トンキロ合計行番号
 
-        row_start_t2 = row_start_tk + len(df_j_tk_ex) + 6
+        row_start_t2 = j_tk_tot_row_idx + 3
         ws_off.cell(row=row_start_t2, column=1, value="🔵 T社 営業所別 トンキロ（t・km）比較表").font = Font(name='BIZ UDPゴシック', size=11, bold=True)
         for col_i, col_name in enumerate(df_t_tk_ex.columns, 1):
             cell_h = ws_off.cell(row=row_start_t2+1, column=col_i, value=col_name)
             cell_h.font = hdr_font; cell_h.fill = hdr_fill; cell_h.border = border_thin
         for r_i, r_val in df_t_tk_ex.iterrows():
+            is_tot_r = (r_val['営業所名'] == '合計')
             for c_i, col_name in enumerate(df_t_tk_ex.columns, 1):
                 cell_d = ws_off.cell(row=row_start_t2+2+r_i, column=c_i, value=r_val[col_name])
-                cell_d.font = data_font; cell_d.border = border_thin
+                cell_d.font = bold_data_font if is_tot_r else data_font
+                if is_tot_r:
+                    cell_d.fill = total_row_fill
+                cell_d.border = border_thin
+                if c_i > 1:
+                    cell_d.number_format = '#,##0.00'
+        t_tk_tot_row_idx = row_start_t2 + 1 + len(df_t_tk_ex)  # T社トンキロ合計行番号
 
-        for c_i in range(1, 12):
+        # ④ & ⑤ トンキロ：総合計（J社合計＋T社合計 ※委託分除く）行 と 現状との差異行を追加
+        tk_grand_tot_row_idx = t_tk_tot_row_idx + 2
+        tk_diff_row_idx = tk_grand_tot_row_idx + 1
+        ws_off.cell(row=tk_grand_tot_row_idx, column=1, value="総合計（J社合計＋T社合計 ※委託分除く）").font = bold_data_font
+        ws_off.cell(row=tk_grand_tot_row_idx, column=1).fill = total_row_fill
+        ws_off.cell(row=tk_grand_tot_row_idx, column=1).border = border_thin
+
+        ws_off.cell(row=tk_diff_row_idx, column=1, value="現状総合計との差異").font = bold_data_font
+        ws_off.cell(row=tk_diff_row_idx, column=1).fill = diff_row_fill
+        ws_off.cell(row=tk_diff_row_idx, column=1).border = border_thin
+
+        for c_i in range(2, len(df_j_tk_ex.columns) + 1):
+            col_let_tk = openpyxl.utils.get_column_letter(c_i)
+            c_gt = ws_off.cell(row=tk_grand_tot_row_idx, column=c_i, value=f"={col_let_tk}{j_tk_tot_row_idx}+{col_let_tk}{t_tk_tot_row_idx}")
+            c_gt.font = bold_data_font
+            c_gt.fill = total_row_fill
+            c_gt.border = border_thin
+            c_gt.number_format = '#,##0.00'
+
+            c_df = ws_off.cell(row=tk_diff_row_idx, column=c_i, value=f"={col_let_tk}{tk_grand_tot_row_idx}-$B${tk_grand_tot_row_idx}")
+            c_df.font = bold_data_font
+            c_df.fill = diff_row_fill
+            c_df.border = border_thin
+            c_df.number_format = '+#,##0.00;-#,##0.00;0.00'
+
+        ws_off.column_dimensions['A'].width = 34.0
+        for c_i in range(2, 12):
             col_let_o = openpyxl.utils.get_column_letter(c_i)
             ws_off.column_dimensions[col_let_o].width = 18.0
 
@@ -2187,123 +2343,4 @@ with tabs[1]:
             })
             
         rows.append({
-            '営業所名': f"{comp_name}新規営業所",
-            '現状_配達重量_t': 0.0,
-            '案1_配達重量_t': round(p1_w_map.get((comp_name, f"{comp_name}案1"), 0.0), 2),
-            '案2_配達重量_t': round(p2_w_map.get((comp_name, f"{comp_name}案2"), 0.0), 2),
-            '案3_配達重量_t': round(p3_w_map.get((comp_name, f"{comp_name}案3"), 0.0), 2),
-            '案4_配達重量_t': round(p4_w_map.get((comp_name, f"{comp_name}案4"), 0.0), 2),
-            '最適解_配達重量_t': round(opt_w_map.get((comp_name, f"{comp_name}最適"), 0.0), 2),
-            '最適解２_配達重量_t': round(opt2_w_map.get((comp_name, f"{comp_name}最適2"), 0.0), 2),
-            '最適解３_配達重量_t': round(opt3_w_map.get((comp_name, f"{comp_name}最適3"), 0.0), 2),
-            '最適解４_配達重量_t': round(opt4_w_map.get((comp_name, f"{comp_name}最適4"), 0.0), 2),
-            '最適解５_配達重量_t': round(opt5_w_map.get((comp_name, f"{comp_name}最適5"), 0.0), 2),
-        })
-
-        rows.append({
-            '営業所名': f"{comp_name}新規営業所(委託)",
-            '現状_配達重量_t': 0.0,
-            '案1_配達重量_t': round(p1_w_map.get((comp_name, f"{comp_name}案1(委託)"), 0.0), 2),
-            '案2_配達重量_t': round(p2_w_map.get((comp_name, f"{comp_name}案2(委託)"), 0.0), 2),
-            '案3_配達重量_t': round(p3_w_map.get((comp_name, f"{comp_name}案3(委託)"), 0.0), 2),
-            '案4_配達重量_t': round(p4_w_map.get((comp_name, f"{comp_name}案4(委託)"), 0.0), 2),
-            '最適解_配達重量_t': round(opt_w_map.get((comp_name, f"{comp_name}最適(委託)"), 0.0), 2),
-            '最適解２_配達重量_t': round(opt2_w_map.get((comp_name, f"{comp_name}最適2(委託)"), 0.0), 2),
-            '最適解３_配達重量_t': round(opt3_w_map.get((comp_name, f"{comp_name}最適3(委託)"), 0.0), 2),
-            '最適解４_配達重量_t': round(opt4_w_map.get((comp_name, f"{comp_name}最適4(委託)"), 0.0), 2),
-            '最適解５_配達重量_t': round(opt5_w_map.get((comp_name, f"{comp_name}最適5(委託)"), 0.0), 2),
-        })
-        
-        df_sub = pd.DataFrame(rows)
-        tot_row = {'営業所名': '合計'}
-        for col_c in df_sub.columns:
-            if col_c != '営業所名':
-                tot_row[col_c] = round(df_sub[col_c].sum(), 2)
-        return pd.concat([df_sub, pd.DataFrame([tot_row])], ignore_index=True)
-
-    # 2. 合計トンキロ（t・km）比較テーブルの構築（※合計行では委託分を除外）
-    def build_company_tonkm_compare_df(comp_name, base_offices):
-        rows = []
-        for off in base_offices:
-            rows.append({
-                '営業所名': off,
-                '現状_トンキロ': round(cur_tk_map.get((comp_name, off), 0.0), 2),
-                '案1_トンキロ': round(p1_tk_map.get((comp_name, off), 0.0), 2),
-                '案2_トンキロ': round(p2_tk_map.get((comp_name, off), 0.0), 2),
-                '案3_トンキロ': round(p3_tk_map.get((comp_name, off), 0.0), 2),
-                '案4_トンキロ': round(p4_tk_map.get((comp_name, off), 0.0), 2),
-                '最適解_トンキロ': round(opt_tk_map.get((comp_name, off), 0.0), 2),
-                '最適解２_トンキロ': round(opt2_tk_map.get((comp_name, off), 0.0), 2),
-                '最適解３_トンキロ': round(opt3_tk_map.get((comp_name, off), 0.0), 2),
-                '最適解４_トンキロ': round(opt4_tk_map.get((comp_name, off), 0.0), 2),
-                '最適解５_トンキロ': round(opt5_tk_map.get((comp_name, off), 0.0), 2),
-            })
-            
-        rows.append({
-            '営業所名': f"{comp_name}新規営業所",
-            '現状_トンキロ': 0.0,
-            '案1_トンキロ': round(p1_tk_map.get((comp_name, f"{comp_name}案1"), 0.0), 2),
-            '案2_トンキロ': round(p2_tk_map.get((comp_name, f"{comp_name}案2"), 0.0), 2),
-            '案3_トンキロ': round(p3_tk_map.get((comp_name, f"{comp_name}案3"), 0.0), 2),
-            '案4_トンキロ': round(p4_tk_map.get((comp_name, f"{comp_name}案4"), 0.0), 2),
-            '最適解_トンキロ': round(opt_tk_map.get((comp_name, f"{comp_name}最適"), 0.0), 2),
-            '最適解２_トンキロ': round(opt2_tk_map.get((comp_name, f"{comp_name}最適2"), 0.0), 2),
-            '最適解３_トンキロ': round(opt3_tk_map.get((comp_name, f"{comp_name}最適3"), 0.0), 2),
-            '最適解４_トンキロ': round(opt4_tk_map.get((comp_name, f"{comp_name}最適4"), 0.0), 2),
-            '最適解５_トンキロ': round(opt5_tk_map.get((comp_name, f"{comp_name}最適5"), 0.0), 2),
-        })
-
-        rows.append({
-            '営業所名': f"{comp_name}新規営業所(委託)",
-            '現状_トンキロ': 0.0,
-            '案1_トンキロ': round(p1_tk_map.get((comp_name, f"{comp_name}案1(委託)"), 0.0), 2),
-            '案2_トンキロ': round(p2_tk_map.get((comp_name, f"{comp_name}案2(委託)"), 0.0), 2),
-            '案3_トンキロ': round(p3_tk_map.get((comp_name, f"{comp_name}案3(委託)"), 0.0), 2),
-            '案4_トンキロ': round(p4_tk_map.get((comp_name, f"{comp_name}案4(委託)"), 0.0), 2),
-            '最適解_トンキロ': round(opt_tk_map.get((comp_name, f"{comp_name}最適(委託)"), 0.0), 2),
-            '最適解２_トンキロ': round(opt2_tk_map.get((comp_name, f"{comp_name}最適2(委託)"), 0.0), 2),
-            '最適解３_トンキロ': round(opt3_tk_map.get((comp_name, f"{comp_name}最適3(委託)"), 0.0), 2),
-            '最適解４_トンキロ': round(opt4_tk_map.get((comp_name, f"{comp_name}最適4(委託)"), 0.0), 2),
-            '最適解５_トンキロ': round(opt5_tk_map.get((comp_name, f"{comp_name}最適5(委託)"), 0.0), 2),
-        })
-        
-        df_sub = pd.DataFrame(rows)
-        df_non_sub = df_sub[~df_sub['営業所名'].apply(is_outsourced_office)]
-        tot_row = {'営業所名': '合計'}
-        for col_c in df_sub.columns:
-            if col_c != '営業所名':
-                tot_row[col_c] = round(df_non_sub[col_c].sum(), 2)
-        return pd.concat([df_sub, pd.DataFrame([tot_row])], ignore_index=True)
-
-    # 1) 配達重量（t）比較表示
-    st.markdown("### 📦 1. 各営業所の「現状」vs「案1〜案4」vs「最適解1〜5」合計配達重量（t）比較")
-    col_w1, col_w2 = st.columns(2)
-    with col_w1:
-        st.markdown("#### 🔴 J社 営業所別 配達重量（t）比較表")
-        df_jw_disp = build_company_weight_compare_df('J社', base_j_offices)
-        fmt_jw = {c: '{:,.2f}' for c in df_jw_disp.columns if c != '営業所名'}
-        st.dataframe(df_jw_disp.style.format(fmt_jw), use_container_width=True, hide_index=True)
-
-    with col_w2:
-        st.markdown("#### 🔵 T社 営業所別 配達重量（t）比較表")
-        df_tw_disp = build_company_weight_compare_df('T社', base_t_offices)
-        fmt_tw = {c: '{:,.2f}' for c in df_tw_disp.columns if c != '営業所名'}
-        st.dataframe(df_tw_disp.style.format(fmt_tw), use_container_width=True, hide_index=True)
-
-    st.markdown("---")
-
-    # 2) トンキロ（t・km）比較表示
-    st.markdown("### 🚚 2. 各営業所の「現状」vs「案1〜案4」vs「最適解1〜5」合計トンキロ（t・km）比較")
-    st.caption("※ トンキロの「合計」欄は外部委託（(委託)）分を除いた自社営業所のみの合計値です。")
-    col_tk1, col_tk2 = st.columns(2)
-    with col_tk1:
-        st.markdown("#### 🔴 J社 営業所別 トンキロ（t・km）比較表")
-        df_jtk_disp = build_company_tonkm_compare_df('J社', base_j_offices)
-        fmt_jtk = {c: '{:,.2f}' for c in df_jtk_disp.columns if c != '営業所名'}
-        st.dataframe(df_jtk_disp.style.format(fmt_jtk), use_container_width=True, hide_index=True)
-
-    with col_tk2:
-        st.markdown("#### 🔵 T社 営業所別 トンキロ（t・km）比較表")
-        df_ttk_disp = build_company_tonkm_compare_df('T社', base_t_offices)
-        fmt_ttk = {c: '{:,.2f}' for c in df_ttk_disp.columns if c != '営業所名'}
-        st.dataframe(df_ttk_disp.style.format(fmt_ttk), use_container_width=True, hide_index=True)
+            '営業所名': f"{comp_name}
