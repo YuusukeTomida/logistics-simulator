@@ -150,7 +150,7 @@ if not uploaded_file:
 @st.cache_data
 def load_base_excel(file):
     xls = pd.ExcelFile(file)
-    return pd.read_excel(xls, 'J'), pd.read_excel(xls, 'T')
+    return pd.read_excel(xls, sheet_name='J'), pd.read_excel(xls, sheet_name='T')
 
 try:
     df_j, df_t = load_base_excel(uploaded_file)
@@ -184,7 +184,7 @@ def make_template():
                 (3, '大阪府東大阪市荒本北1-1-1', MUNICIPAL_HALL_COORDS['東大阪市']),
                 (4, '大阪府岸和田市岸城町7-1', MUNICIPAL_HALL_COORDS['岸和田市']),
             ]
-        ]).to_excel(w, '新規営業所一覧', index=False)
+        ]).to_excel(w, sheet_name='新規営業所一覧', index=False)
         base_rows = [{
             '市町村コード': df_j.loc[i, '市区町村コード'],
             '市町村名': str(df_j.loc[i, '市区町村名\n（漢字）']).strip(),
@@ -193,7 +193,7 @@ def make_template():
             'T社個別': T_SUB_MAP[str(df_j.loc[i, '市区町村名\n（漢字）']).strip()][1]
         } for i in range(len(df_j))]
         for p in [1, 2, 3, 4]:
-            pd.DataFrame(base_rows).to_excel(w, f'案{p}', index=False)
+            pd.DataFrame(base_rows).to_excel(w, sheet_name=f'案{p}', index=False)
     return buf.getvalue()
 
 st.sidebar.download_button("📄 変更案設定テンプレートをダウンロード", make_template(), "変更案設定_テンプレート.xlsx", use_container_width=True)
@@ -243,7 +243,7 @@ if imp_file:
     try:
         xls_imp = pd.ExcelFile(imp_file)
         if '新規営業所一覧' in xls_imp.sheet_names:
-            df_c = pd.read_excel(xls_imp, '新規営業所一覧')
+            df_c = pd.read_excel(xls_imp, sheet_name='新規営業所一覧')
             for _, r in df_c.iterrows():
                 p_nums = parse_patterns(r.iloc[0] if len(r) > 0 else '')
                 addr = str(r.iloc[1]).strip() if len(r) > 1 and pd.notna(r.iloc[1]) else ''
@@ -268,7 +268,7 @@ if imp_file:
                         ])
         for p in [1, 2, 3, 4]:
             if f'案{p}' in xls_imp.sheet_names:
-                df_p = pd.read_excel(xls_imp, f'案{p}')
+                df_p = pd.read_excel(xls_imp, sheet_name=f'案{p}')
                 cur_df = st.session_state[f"table_data_p{p}"]
                 p_info = {**EXISTING_OFFICES_INFO, **{(c['company'], c['name']): c for c in st.session_state[f"custom_offices_p{p}"]}}
                 for _, r in df_p.iterrows():
@@ -526,10 +526,10 @@ with tabs[0]:
             {'対象パターン': f'案{p}', '担当会社': c['company'], '新規営業所名': c['name'], '緯度': c['coords'][0], '経度': c['coords'][1], '所在地住所': c['address']}
             for p in [1, 2, 3, 4] for c in st.session_state[f"custom_offices_p{p}"]
         ]
-        pd.DataFrame(cust_rows).to_excel(writer, '新規営業所一覧', index=False)
-        base_0_df[display_cols].to_excel(writer, '現状', index=False)
+        pd.DataFrame(cust_rows).to_excel(writer, sheet_name='新規営業所一覧', index=False)
+        base_0_df[display_cols].to_excel(writer, sheet_name='現状', index=False)
         for p in [1, 2, 3, 4]:
-            st.session_state[f"table_data_p{p}"][display_cols].to_excel(writer, f'案{p}', index=False)
+            st.session_state[f"table_data_p{p}"][display_cols].to_excel(writer, sheet_name=f'案{p}', index=False)
 
         wb = writer.book
         f_hdr = Font(name='BIZ UDPゴシック', size=11, color='FFFFFF')
@@ -583,7 +583,7 @@ with tabs[0]:
                 wb[sname].column_dimensions[col_l].width = w_v
 
         # 白地図エリアマップシート
-        ws_map = wb.create_sheet("白地図エリアマップ")
+        ws_map = wb.create_sheet(title="白地図エリアマップ")
         ws_map.views.sheetView[0].showGridLines = True
         ws_map['A1'] = "🗺️ 大阪府 市区町村別受持選択 白地図エリアマップ（現状 vs 案1〜案4）"
         ws_map['A1'].font = f_bold
@@ -628,7 +628,7 @@ with tabs[0]:
             ws_map.column_dimensions[hc].hidden = True
 
         # ④ & ⑤ 営業所別集計比較シート（総合計＝J社合計＋T社合計 ＆ 現状総合計との差異）
-        ws_off = wb.create_sheet("営業所別集計比較")
+        ws_off = wb.create_sheet(title="営業所別集計比較")
         ws_off.views.sheetView[0].showGridLines = True
 
         def write_section(start_r, title_sec, is_wt):
