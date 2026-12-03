@@ -23,7 +23,7 @@ st.caption("大阪府の市区町村別・会社別の受持選択を行い、�
 
 # 3. 大阪府 全72市区町村役場（区役所・市役所・町役場・村役場）NAVITIME基準 緯度・経度定義
 MUNICIPAL_HALL_COORDS = {
-    # 大阪市24区役所 (NAVITIMEスポット座標)
+    # 大阪市24区役所
     '大阪市都島区': (34.701269, 135.528071),
     '大阪市福島区': (34.692327, 135.472181),
     '大阪市此花区': (34.683038, 135.452308),
@@ -48,7 +48,7 @@ MUNICIPAL_HALL_COORDS = {
     '大阪市平野区': (34.621133, 135.545959),
     '大阪市北区': (34.705351, 135.510005),
     '大阪市中央区': (34.681252, 135.509781),
-    # 堺市7区役所 (NAVITIMEスポット座標)
+    # 堺市7区役所
     '堺市堺区': (34.573243, 135.483082),
     '堺市中区': (34.528332, 135.498618),
     '堺市東区': (34.538182, 135.536573),
@@ -56,7 +56,7 @@ MUNICIPAL_HALL_COORDS = {
     '堺市南区': (34.486517, 135.490550),
     '堺市北区': (34.565340, 135.517159),
     '堺市美原区': (34.538535, 135.559815),
-    # 31市役所 (NAVITIMEスポット座標)
+    # 31市役所
     '岸和田市': (34.460624, 135.370812),
     '豊中市': (34.781415, 135.469682),
     '池田市': (34.821675, 135.428533),
@@ -88,7 +88,7 @@ MUNICIPAL_HALL_COORDS = {
     '交野市': (34.787815, 135.680612),
     '大阪狭山市': (34.503615, 135.554212),
     '阪南市': (34.359215, 135.240312),
-    # 9町役場・1村役場 (NAVITIMEスポット座標)
+    # 9町役場・1村役場
     '島本町': (34.883715, 135.662612),
     '豊能町': (34.918935, 135.494149),
     '能勢町': (34.973410, 135.413855),
@@ -541,12 +541,14 @@ def get_city_fill_color_and_usage(bulk_comp, bulk_off, j_indiv, t_indiv, j_cmap,
         if clean_name in t_cmap: return ('T', clean_name, t_cmap[clean_name])
         return None
 
+    # 優先順位1: 一括担当営業所の色で塗りつぶし
     if bulk_off not in ['-', 'nan', 'None', '']:
         res = find_office_key_and_color(bulk_off, bulk_comp if bulk_comp in ['J社', 'T社'] else None)
         if res is not None:
             comp_code, off_key, color = res
             return color, (comp_code, off_key, color)
 
+    # 優先順位2: 一括担当営業所が「-」の場合でJ社個別、T社個別に入力がある場合
     has_j = j_indiv not in ['-', 'nan', 'None', '']
     has_t = t_indiv not in ['-', 'nan', 'None', '']
     
@@ -568,9 +570,10 @@ def get_city_fill_color_and_usage(bulk_comp, bulk_off, j_indiv, t_indiv, j_cmap,
             return res[2], ('T', res[1], res[2])
         return (37, 99, 235), ('T', t_indiv, (37, 99, 235))
 
+    # 優先順位3: J社個別、T社個別にも入力がない場合は灰色で塗りつぶし
     return (200, 200, 200), ('GRAY', '未割り当て（灰色）', (200, 200, 200))
 
-# 2) 一括担当営業所のみ色塗りする専用関数
+# 2) 一括担当営業所のみ色塗りする専用関数（一括担当以外のエリアは白塗り）
 def get_bulk_only_fill_color(bulk_comp, bulk_off, j_cmap, t_cmap):
     bulk_comp = str(bulk_comp).strip()
     bulk_off = normalize_office_name(bulk_off)
@@ -670,7 +673,7 @@ for p_idx in [1, 2, 3, 4]:
     if key_name not in st.session_state:
         st.session_state[key_name] = build_initial_scenario_df(EXISTING_OFFICES_INFO).copy(deep=True)
 
-# 全体最適化エンジン（NAVITIME庁舎座標・実道路ルート距離使用・委託分除外）
+# 全体最適化エンジン（実道路ルート距離を使用、委託分はトンキロ合計に含めない）
 @st.cache_data(show_spinner="実道路ルート距離による全体最適解を解析中...")
 def solve_optimal_scenario_v7_navitime(
     df_j_in,
@@ -836,7 +839,7 @@ best_opt5_res = solve_optimal_scenario_v7_navitime(
     df_j, df_t, exclude_cities=(), j_new_name='J社最適5', t_new_name='T社最適5', j_close_fixed='貝塚', t_close_fixed='泉佐野'
 )
 
-# 変更案設定Excelファイルの取り込み処理
+# 変更案設定Excelファイルの取り込み処理（「新規営業所一覧」C列：緯度、D列：経度 から実道路距離を算出）
 imported_scenario_file = st.sidebar.file_uploader("変更案設定Excelを選択 (案1〜4)", type=["xlsx"], key="scenario_excel_uploader")
 
 if imported_scenario_file is not None:
@@ -1716,57 +1719,373 @@ with tabs[0]:
                 ws_p.column_dimensions['K'].width = 18.9
                 ws_p.column_dimensions['L'].width = 20.6
 
-        # ① 「現状」「案1〜4」のM列に合計トンキロ（=I+L）を追加
-        for sheet_m in ['現状', '案1', '案2', '案3', '案4']:
-            if sheet_m in wb.sheetnames:
-                ws_m = wb[sheet_m]
-                c_m1 = ws_m.cell(row=1, column=13, value='合計トンキロ(t・km)')
-                c_m1.font = hdr_font
-                c_m1.fill = hdr_fill
-                c_m1.alignment = Alignment(horizontal='center', vertical='center')
-                c_m1.border = border_thin
-                ws_m.column_dimensions['M'].width = 20.6
-                for r_idx in range(2, ws_m.max_row + 1):
-                    c_val = ws_m.cell(row=r_idx, column=13, value=f"=I{r_idx}+L{r_idx}")
-                    c_val.font = data_font
-                    c_val.border = border_thin
-                    c_val.number_format = '#,##0.00'
-
-        # ② 「案1〜4」のN列に「現状との差異」を追加（=M{row}-現状!M{row}）
-        for sheet_n in ['案1', '案2', '案3', '案4']:
-            if sheet_n in wb.sheetnames:
-                ws_n = wb[sheet_n]
-                c_n1 = ws_n.cell(row=1, column=14, value='現状との差異(t・km)')
-                c_n1.font = hdr_font
-                c_n1.fill = hdr_fill
-                c_n1.alignment = Alignment(horizontal='center', vertical='center')
-                c_n1.border = border_thin
-                ws_n.column_dimensions['N'].width = 20.6
-                for r_idx in range(2, ws_n.max_row + 1):
-                    c_diff = ws_n.cell(row=r_idx, column=14, value=f"=M{r_idx}-現状!M{r_idx}")
-                    c_diff.font = data_font
-                    c_diff.border = border_thin
-                    c_diff.number_format = '+#,##0.00;-#,##0.00;0.00'
-
-        # ③ 「案1〜4」「最適解〜最適解５」で受持営業所が現状から変更となった箇所を「黄色塗りつぶし・赤文字」で明示
-        yellow_highlight_fill = PatternFill(start_color='FFFF00', end_color='FFFF00', fill_type='solid')
-        red_highlight_font = Font(name='BIZ UDPゴシック', size=11, bold=True, color='FF0000')
+        # シート「白地図エリアマップ」生成
+        ws_map = wb.create_sheet(title="白地図エリアマップ")
+        ws_map.views.sheetView[0].showGridLines = True
+        ws_map['A1'] = "🗺️ 大阪府 市区町村別受持選択 白地図エリアマップ（案1〜案4・最適解1〜5 比較一覧）"
+        ws_map['A1'].font = Font(name='BIZ UDPゴシック', size=11, bold=True)
         
-        base_assign_map = {}
-        for _, b_row in base_0_df_global.iterrows():
-            c_key = str(b_row['市町村名']).strip()
-            base_assign_map[c_key] = (
-                str(b_row['市町村一括担当']).strip(),
-                normalize_office_name(b_row['市町村一括担当営業所']),
-                normalize_office_name(b_row['J社個別']),
-                normalize_office_name(b_row['T社個別'])
-            )
+        ws_map['A3'] = "【全体トンキロ比較対比表（現状 vs 案1〜案4 vs 最適解1〜5）※委託分除く・実道路ルート】"
+        ws_map['A3'].font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+        
+        map_headers = ['パターン', 'J社 トンキロ(t・km)', 'T社 トンキロ(t・km)', '合計 トンキロ(t・km)', '合計 削減量', '合計 削減率(%)']
+        for col_idx, h_text in enumerate(map_headers, 1):
+            c_cell = ws_map.cell(row=4, column=col_idx, value=h_text)
+            c_cell.font = hdr_font
+            c_cell.fill = hdr_fill
+            c_cell.alignment = Alignment(horizontal='center', vertical='center')
+            c_cell.border = border_thin
+            
+        for r_idx, c_row in enumerate(comb_summary_rows, 5):
+            ws_map.cell(row=r_idx, column=1, value=c_row['パターン'])
+            ws_map.cell(row=r_idx, column=2, value=c_row['J社_トンキロ'])
+            ws_map.cell(row=r_idx, column=3, value=c_row['T社_トンキロ'])
+            ws_map.cell(row=r_idx, column=4, value=c_row['合計_トンキロ'])
+            ws_map.cell(row=r_idx, column=5, value=c_row['合計_削減量'])
+            ws_map.cell(row=r_idx, column=6, value=f"{c_row['合計_削減率(%)']:+.1f}%")
+            
+            for c_i in range(1, 7):
+                cell_item = ws_map.cell(row=r_idx, column=c_i)
+                cell_item.font = data_font
+                cell_item.border = border_thin
 
-        for target_sheet_hl in ['案1', '案2', '案3', '案4', '最適解', '最適解２', '最適解３', '最適解４', '最適解５']:
-            if target_sheet_hl in wb.sheetnames:
-                ws_hl = wb[target_sheet_hl]
-                for r_idx in range(2, ws_hl.max_row + 1):
-                    c_name_cell = str(ws_hl.cell(row=r_idx, column=2).value).strip()
-                    if c_name_cell in base_assign_map:
-                        orig_vals = base_assign_map[c_name_cell]
-                        curr_vals =
+        def write_used_legend_block_to_excel(ws_target, start_col_idx, start_row_idx, used_legend_dict):
+            curr_r = start_row_idx
+            title_c = ws_target.cell(row=curr_r, column=start_col_idx, value="【凡例（地図使用色のみ）】")
+            title_c.font = Font(name='BIZ UDPゴシック', size=10, bold=True)
+            curr_r += 1
+            
+            for off_name, rgb in sorted(used_legend_dict.get('J', {}).items()):
+                hex_c = f"{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
+                c_box = ws_target.cell(row=curr_r, column=start_col_idx, value="")
+                c_box.fill = PatternFill(start_color=hex_c, end_color=hex_c, fill_type="solid")
+                c_box.border = border_thin
+                c_lbl = ws_target.cell(row=curr_r, column=start_col_idx + 1, value=f"J社: {off_name}")
+                c_lbl.font = Font(name='BIZ UDPゴシック', size=9)
+                curr_r += 1
+                
+            for off_name, rgb in sorted(used_legend_dict.get('T', {}).items()):
+                hex_c = f"{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
+                c_box = ws_target.cell(row=curr_r, column=start_col_idx, value="")
+                c_box.fill = PatternFill(start_color=hex_c, end_color=hex_c, fill_type="solid")
+                c_box.border = border_thin
+                c_lbl = ws_target.cell(row=curr_r, column=start_col_idx + 1, value=f"T社: {off_name}")
+                c_lbl.font = Font(name='BIZ UDPゴシック', size=9)
+                curr_r += 1
+                
+            for mix_lbl, rgb in used_legend_dict.get('MIX', {}).items():
+                hex_c = f"{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
+                c_box = ws_target.cell(row=curr_r, column=start_col_idx, value="")
+                c_box.fill = PatternFill(start_color=hex_c, end_color=hex_c, fill_type="solid")
+                c_box.border = border_thin
+                c_lbl = ws_target.cell(row=curr_r, column=start_col_idx + 1, value=mix_lbl)
+                c_lbl.font = Font(name='BIZ UDPゴシック', size=9)
+                curr_r += 1
+                
+            if used_legend_dict.get('GRAY', False):
+                c_box_gray = ws_target.cell(row=curr_r, column=start_col_idx, value="")
+                c_box_gray.fill = PatternFill(start_color="C8C8C8", end_color="C8C8C8", fill_type="solid")
+                c_box_gray.border = border_thin
+                c_lbl_gray = ws_target.cell(row=curr_r, column=start_col_idx + 1, value="未割り当て（灰色）")
+                c_lbl_gray.font = Font(name='BIZ UDPゴシック', size=9)
+
+        map_cell_positions = {
+            1: ('B', 2, 18, 19, 48, 49),    # 案1
+            2: ('E', 5, 18, 19, 48, 49),    # 案2
+            3: ('M', 13, 18, 19, 48, 49),   # 案3
+            4: ('X', 24, 18, 19, 48, 49),   # 案4
+            5: ('AI', 35, 18, 19, 48, 49),  # 最適解
+            6: ('AT', 46, 18, 19, 48, 49),  # 最適解２
+            7: ('BE', 57, 18, 19, 48, 49),  # 最適解３
+            8: ('BP', 68, 18, 19, 48, 49),  # 最適解４
+            9: ('CA', 79, 18, 19, 48, 49)   # 最適解５
+        }
+        
+        ws_map['A17'] = "【1. 全体受持エリア 白地図マップ】"
+        ws_map['A17'].font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+        
+        ws_map['A47'] = "【2. 一括担当エリア限定 白地図マップ（J社・T社一括担当のみ着色）】"
+        ws_map['A47'].font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+        
+        legend_start_row = 80
+        
+        for p_i in [1, 2, 3, 4]:
+            col_let, col_num, t_row1, img_row1, t_row2, img_row2 = map_cell_positions[p_i]
+            
+            t_cell1 = ws_map[f"{col_let}{t_row1}"]
+            t_cell1.value = f"■ 案{p_i} 全体マップ"
+            t_cell1.font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+            
+            m_img = pattern_map_images[p_i]
+            if m_img is not None:
+                b_rgb = cv2.cvtColor(m_img, cv2.COLOR_RGB2BGR)
+                is_ok, buffer = cv2.imencode(".png", b_rgb)
+                if is_ok:
+                    xl_img = OpenPyxlImage(io.BytesIO(buffer))
+                    xl_img.width = 380
+                    xl_img.height = 520
+                    ws_map.add_image(xl_img, f"{col_let}{img_row1}")
+
+            t_cell2 = ws_map[f"{col_let}{t_row2}"]
+            t_cell2.value = f"■ 案{p_i} 一括担当マップ"
+            t_cell2.font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+            
+            b_img = pattern_bulk_map_images[p_i]
+            if b_img is not None:
+                b_rgb2 = cv2.cvtColor(b_img, cv2.COLOR_RGB2BGR)
+                is_ok2, buffer2 = cv2.imencode(".png", b_rgb2)
+                if is_ok2:
+                    xl_img2 = OpenPyxlImage(io.BytesIO(buffer2))
+                    xl_img2.width = 380
+                    xl_img2.height = 520
+                    ws_map.add_image(xl_img2, f"{col_let}{img_row2}")
+            
+            write_used_legend_block_to_excel(ws_map, col_num, legend_start_row, pattern_legend_info[p_i])
+
+        opt_items_map = [
+            (5, "最適解", opt_map_image, opt_bulk_map_image, opt_legend_info),
+            (6, "最適解２", opt2_map_image, opt2_bulk_map_image, opt2_legend_info),
+            (7, "最適解３", opt3_map_image, opt3_bulk_map_image, opt3_legend_info),
+            (8, "最適解４", opt4_map_image, opt4_bulk_map_image, opt4_legend_info),
+            (9, "最適解５", opt5_map_image, opt5_bulk_map_image, opt5_legend_info)
+        ]
+        for pos_idx, opt_lbl, m_img_o, b_img_o, leg_o in opt_items_map:
+            col_let_o, col_num_o, t_row1_o, img_row1_o, t_row2_o, img_row2_o = map_cell_positions[pos_idx]
+            
+            t_cell1_o = ws_map[f"{col_let_o}{t_row1_o}"]
+            t_cell1_o.value = f"■ {opt_lbl} 全体マップ"
+            t_cell1_o.font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+            if m_img_o is not None:
+                b_rgb_o = cv2.cvtColor(m_img_o, cv2.COLOR_RGB2BGR)
+                is_ok_o, buffer_o = cv2.imencode(".png", b_rgb_o)
+                if is_ok_o:
+                    xl_img_o = OpenPyxlImage(io.BytesIO(buffer_o))
+                    xl_img_o.width = 380
+                    xl_img_o.height = 520
+                    ws_map.add_image(xl_img_o, f"{col_let_o}{img_row1_o}")
+
+            t_cell2_o = ws_map[f"{col_let_o}{t_row2_o}"]
+            t_cell2_o.value = f"■ {opt_lbl} 一括担当マップ"
+            t_cell2_o.font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+            if b_img_o is not None:
+                b_rgb_o2 = cv2.cvtColor(b_img_o, cv2.COLOR_RGB2BGR)
+                is_ok_o2, buffer_o2 = cv2.imencode(".png", b_rgb_o2)
+                if is_ok_o2:
+                    xl_img_o2 = OpenPyxlImage(io.BytesIO(buffer_o2))
+                    xl_img_o2.width = 380
+                    xl_img_o2.height = 520
+                    ws_map.add_image(xl_img_o2, f"{col_let_o}{img_row2_o}")
+
+            write_used_legend_block_to_excel(ws_map, col_num_o, legend_start_row, leg_o)
+
+        ws_map.column_dimensions['A'].width = 14.3
+        ws_map.column_dimensions['B'].width = 21.5
+        ws_map.column_dimensions['C'].width = 21.9
+        ws_map.column_dimensions['D'].width = 21.5
+        ws_map.column_dimensions['E'].width = 13.7
+        ws_map.column_dimensions['F'].width = 17.0
+
+        hidden_cols_all = [
+            'J', 'K', 'S', 'T', 'U', 'AD', 'AE', 'AF',
+            'AO', 'AP', 'AQ', 'AZ', 'BA', 'BB', 'BK', 'BL', 'BM', 'BV', 'BW', 'BX'
+        ]
+        for hidden_col in hidden_cols_all:
+            ws_map.column_dimensions[hidden_col].hidden = True
+
+        # シート「営業所別集計比較」の出力追加（※トンキロ合計では委託分を除外）
+        base_j_offices_ex = sorted(list(set(J_SUB_CITY_MAP[c][1] for c in J_SUB_CITY_MAP)))
+        base_t_offices_ex = sorted(list(set(T_SUB_CITY_MAP[c][1] for c in T_SUB_CITY_MAP)))
+
+        def get_office_metrics_dict_ex(p_df_in):
+            w_dict = {}; tk_dict = {}
+            for _, r_item in p_df_in.iterrows():
+                c_name = str(r_item['市町村名']).strip()
+                bulk = str(r_item['市町村一括担当']).strip()
+                bulk_off = normalize_office_name(r_item['市町村一括担当営業所'])
+                j_ind = normalize_office_name(r_item['J社個別'])
+                t_ind = normalize_office_name(r_item['T社個別'])
+                
+                j_orig_flag, j_orig_off = J_SUB_CITY_MAP.get(c_name, (False, ''))
+                t_orig_flag, t_orig_off = T_SUB_CITY_MAP.get(c_name, (False, ''))
+                if j_orig_flag and j_ind == j_orig_off.replace('(委託)', ''):
+                    j_ind = j_orig_off
+                if t_orig_flag and t_ind == t_orig_off.replace('(委託)', ''):
+                    t_ind = t_orig_off
+
+                wt_j = float(r_item['J社 配達重量(kg)']) / 1000.0
+                wt_t = float(r_item['T社 配達重量(kg)']) / 1000.0
+                tk_j = float(r_item['J社 トンキロ(t・km)'])
+                tk_t = float(r_item['T社 トンキロ(t・km)'])
+                if bulk in ['J社', 'T社']:
+                    key = (bulk, bulk_off)
+                    w_dict[key] = w_dict.get(key, 0.0) + (wt_j + wt_t)
+                    tk_dict[key] = tk_dict.get(key, 0.0) + (tk_j + tk_t)
+                else:
+                    if j_ind != '-':
+                        key = ('J社', j_ind)
+                        w_dict[key] = w_dict.get(key, 0.0) + wt_j
+                        tk_dict[key] = tk_dict.get(key, 0.0) + tk_j
+                    if t_ind != '-':
+                        key = ('T社', t_ind)
+                        w_dict[key] = w_dict.get(key, 0.0) + wt_t
+                        tk_dict[key] = tk_dict.get(key, 0.0) + tk_t
+            return w_dict, tk_dict
+
+        cur_wm, cur_tkm = get_office_metrics_dict_ex(base_0_df_global)
+        p1_wm, p1_tkm = get_office_metrics_dict_ex(st.session_state["table_data_p1"])
+        p2_wm, p2_tkm = get_office_metrics_dict_ex(st.session_state["table_data_p2"])
+        p3_wm, p3_tkm = get_office_metrics_dict_ex(st.session_state["table_data_p3"])
+        p4_wm, p4_tkm = get_office_metrics_dict_ex(st.session_state["table_data_p4"])
+        opt_wm, opt_tkm = get_office_metrics_dict_ex(best_opt_res['df'])
+        opt2_wm, opt2_tkm = get_office_metrics_dict_ex(best_opt2_res['df'])
+        opt3_wm, opt3_tkm = get_office_metrics_dict_ex(best_opt3_res['df'])
+        opt4_wm, opt4_tkm = get_office_metrics_dict_ex(best_opt4_res['df'])
+        opt5_wm, opt5_tkm = get_office_metrics_dict_ex(best_opt5_res['df'])
+
+        def build_comp_ex_df(comp_name, base_offs, is_weight=True):
+            rows = []
+            if is_weight:
+                m_cur, m_p1, m_p2, m_p3, m_p4, m_opt, m_opt2, m_opt3, m_opt4, m_opt5 = (
+                    cur_wm, p1_wm, p2_wm, p3_wm, p4_wm, opt_wm, opt2_wm, opt3_wm, opt4_wm, opt5_wm
+                )
+            else:
+                m_cur, m_p1, m_p2, m_p3, m_p4, m_opt, m_opt2, m_opt3, m_opt4, m_opt5 = (
+                    cur_tkm, p1_tkm, p2_tkm, p3_tkm, p4_tkm, opt_tkm, opt2_tkm, opt3_tkm, opt4_tkm, opt5_tkm
+                )
+            suffix = "_配達重量_t" if is_weight else "_トンキロ"
+            
+            for off in base_offs:
+                rows.append({
+                    '営業所名': off,
+                    f'現状{suffix}': round(m_cur.get((comp_name, off), 0.0), 2),
+                    f'案1{suffix}': round(m_p1.get((comp_name, off), 0.0), 2),
+                    f'案2{suffix}': round(m_p2.get((comp_name, off), 0.0), 2),
+                    f'案3{suffix}': round(m_p3.get((comp_name, off), 0.0), 2),
+                    f'案4{suffix}': round(m_p4.get((comp_name, off), 0.0), 2),
+                    f'最適解{suffix}': round(m_opt.get((comp_name, off), 0.0), 2),
+                    f'最適解２{suffix}': round(m_opt2.get((comp_name, off), 0.0), 2),
+                    f'最適解３{suffix}': round(m_opt3.get((comp_name, off), 0.0), 2),
+                    f'最適解４{suffix}': round(m_opt4.get((comp_name, off), 0.0), 2),
+                    f'最適解５{suffix}': round(m_opt5.get((comp_name, off), 0.0), 2),
+                })
+            
+            rows.append({
+                '営業所名': f"{comp_name}新規営業所",
+                f'現状{suffix}': 0.0,
+                f'案1{suffix}': round(m_p1.get((comp_name, f"{comp_name}案1"), 0.0), 2),
+                f'案2{suffix}': round(m_p2.get((comp_name, f"{comp_name}案2"), 0.0), 2),
+                f'案3{suffix}': round(m_p3.get((comp_name, f"{comp_name}案3"), 0.0), 2),
+                f'案4{suffix}': round(m_p4.get((comp_name, f"{comp_name}案4"), 0.0), 2),
+                f'最適解{suffix}': round(m_opt.get((comp_name, f"{comp_name}最適"), 0.0), 2),
+                f'最適解２{suffix}': round(m_opt2.get((comp_name, f"{comp_name}最適2"), 0.0), 2),
+                f'最適解３{suffix}': round(m_opt3.get((comp_name, f"{comp_name}最適3"), 0.0), 2),
+                f'最適解４{suffix}': round(m_opt4.get((comp_name, f"{comp_name}最適4"), 0.0), 2),
+                f'最適解５{suffix}': round(m_opt5.get((comp_name, f"{comp_name}最適5"), 0.0), 2),
+            })
+
+            rows.append({
+                '営業所名': f"{comp_name}新規営業所(委託)",
+                f'現状{suffix}': 0.0,
+                f'案1{suffix}': round(m_p1.get((comp_name, f"{comp_name}案1(委託)"), 0.0), 2),
+                f'案2{suffix}': round(m_p2.get((comp_name, f"{comp_name}案2(委託)"), 0.0), 2),
+                f'案3{suffix}': round(m_p3.get((comp_name, f"{comp_name}案3(委託)"), 0.0), 2),
+                f'案4{suffix}': round(m_p4.get((comp_name, f"{comp_name}案4(委託)"), 0.0), 2),
+                f'最適解{suffix}': round(m_opt.get((comp_name, f"{comp_name}最適(委託)"), 0.0), 2),
+                f'最適解２{suffix}': round(m_opt2.get((comp_name, f"{comp_name}最適2(委託)"), 0.0), 2),
+                f'最適解３{suffix}': round(m_opt3.get((comp_name, f"{comp_name}最適3(委託)"), 0.0), 2),
+                f'最適解４{suffix}': round(m_opt4.get((comp_name, f"{comp_name}最適4(委託)"), 0.0), 2),
+                f'最適解５{suffix}': round(m_opt5.get((comp_name, f"{comp_name}最適5(委託)"), 0.0), 2),
+            })
+            
+            df_sub = pd.DataFrame(rows)
+            if is_weight:
+                df_for_tot = df_sub
+            else:
+                df_for_tot = df_sub[~df_sub['営業所名'].apply(is_outsourced_office)]
+            
+            tot_row = {'営業所名': '合計'}
+            for col_c in df_sub.columns:
+                if col_c != '営業所名':
+                    tot_row[col_c] = round(df_for_tot[col_c].sum(), 2)
+                    
+            return pd.concat([df_sub, pd.DataFrame([tot_row])], ignore_index=True)
+
+        ws_off = wb.create_sheet(title="営業所別集計比較")
+        ws_off.views.sheetView[0].showGridLines = True
+        
+        ws_off['A1'] = "【1. 各営業所の「現状」vs「案1〜4」vs「最適解1〜5」合計配達重量（t）比較】"
+        ws_off['A1'].font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+        
+        df_j_w_ex = build_comp_ex_df('J社', base_j_offices_ex, is_weight=True)
+        df_t_w_ex = build_comp_ex_df('T社', base_t_offices_ex, is_weight=True)
+        
+        ws_off['A3'] = "🔴 J社 営業所別 配達重量（t）比較表"
+        ws_off['A3'].font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+        for col_i, col_name in enumerate(df_j_w_ex.columns, 1):
+            cell_h = ws_off.cell(row=4, column=col_i, value=col_name)
+            cell_h.font = hdr_font; cell_h.fill = hdr_fill; cell_h.border = border_thin
+        for r_i, r_val in df_j_w_ex.iterrows():
+            for c_i, col_name in enumerate(df_j_w_ex.columns, 1):
+                cell_d = ws_off.cell(row=r_i+5, column=c_i, value=r_val[col_name])
+                cell_d.font = data_font; cell_d.border = border_thin
+
+        row_start_t = len(df_j_w_ex) + 7
+        ws_off.cell(row=row_start_t, column=1, value="🔵 T社 営業所別 配達重量（t）比較表").font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+        for col_i, col_name in enumerate(df_t_w_ex.columns, 1):
+            cell_h = ws_off.cell(row=row_start_t+1, column=col_i, value=col_name)
+            cell_h.font = hdr_font; cell_h.fill = hdr_fill; cell_h.border = border_thin
+        for r_i, r_val in df_t_w_ex.iterrows():
+            for c_i, col_name in enumerate(df_t_w_ex.columns, 1):
+                cell_d = ws_off.cell(row=row_start_t+2+r_i, column=c_i, value=r_val[col_name])
+                cell_d.font = data_font; cell_d.border = border_thin
+
+        row_start_tk = row_start_t + len(df_t_w_ex) + 4
+        ws_off.cell(row=row_start_tk, column=1, value="【2. 各営業所の「現状」vs「案1〜4」vs「最適解1〜5」合計トンキロ（t・km）比較（※合計欄は委託分除く）】").font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+        
+        df_j_tk_ex = build_comp_ex_df('J社', base_j_offices_ex, is_weight=False)
+        df_t_tk_ex = build_comp_ex_df('T社', base_t_offices_ex, is_weight=False)
+
+        ws_off.cell(row=row_start_tk+2, column=1, value="🔴 J社 営業所別 トンキロ（t・km）比較表").font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+        for col_i, col_name in enumerate(df_j_tk_ex.columns, 1):
+            cell_h = ws_off.cell(row=row_start_tk+3, column=col_i, value=col_name)
+            cell_h.font = hdr_font; cell_h.fill = hdr_fill; cell_h.border = border_thin
+        for r_i, r_val in df_j_tk_ex.iterrows():
+            for c_i, col_name in enumerate(df_j_tk_ex.columns, 1):
+                cell_d = ws_off.cell(row=row_start_tk+4+r_i, column=c_i, value=r_val[col_name])
+                cell_d.font = data_font; cell_d.border = border_thin
+
+        row_start_t2 = row_start_tk + len(df_j_tk_ex) + 6
+        ws_off.cell(row=row_start_t2, column=1, value="🔵 T社 営業所別 トンキロ（t・km）比較表").font = Font(name='BIZ UDPゴシック', size=11, bold=True)
+        for col_i, col_name in enumerate(df_t_tk_ex.columns, 1):
+            cell_h = ws_off.cell(row=row_start_t2+1, column=col_i, value=col_name)
+            cell_h.font = hdr_font; cell_h.fill = hdr_fill; cell_h.border = border_thin
+        for r_i, r_val in df_t_tk_ex.iterrows():
+            for c_i, col_name in enumerate(df_t_tk_ex.columns, 1):
+                cell_d = ws_off.cell(row=row_start_t2+2+r_i, column=c_i, value=r_val[col_name])
+                cell_d.font = data_font; cell_d.border = border_thin
+
+        for c_i in range(1, 12):
+            col_let_o = openpyxl.utils.get_column_letter(c_i)
+            ws_off.column_dimensions[col_let_o].width = 18.0
+
+    st.download_button(
+        label="📥 全体シミュレーション＆一括データ（現状・案1〜4・最適解1〜5・白地図・営業所別集計併記）Excel出力",
+        data=excel_full_bytes.getvalue(),
+        file_name="大阪府配達エリア最適化シミュレーション_全体比較結果.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        use_container_width=True,
+        type="primary"
+    )
+
+    st.markdown("---")
+    # J社＋T社「全体合計」トンキロ比較メトリック（上段: 現状・案1〜4 / 下段: 最適解1〜5）
+    st.markdown("### 🚚 J社 ＋ T社 全体合計：現状 vs 4案 vs 最適解1〜5のトンキロ比較（※委託分除く・実道路ルート）")
+    cols_comb_top = st.columns(5)
+    for idx in range(5):
+        row_c = comb_summary_df.iloc[idx]
+        diff_v = row_c['合計_削減量']
+        pct_v = row_c['合計_削減率(%)']
+        if idx == 0:
+            delta_label = None
+        else:
+            delta_label = f"削減: {diff_v:,.1f} ({pct_v:+.1f}%)" if diff_v >= 0 else f"増加: +{abs(diff_v
