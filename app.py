@@ -23,7 +23,7 @@ st.caption("大阪府の市区町村別・会社別の受持選択を行い、�
 
 # 3. 大阪府 全72市区町村役場（区役所・市役所・町役場・村役場）NAVITIME基準 緯度・経度定義
 MUNICIPAL_HALL_COORDS = {
-    # 大阪市24区役所
+    # 大阪市24区役所 (NAVITIMEスポット座標)
     '大阪市都島区': (34.701269, 135.528071),
     '大阪市福島区': (34.692327, 135.472181),
     '大阪市此花区': (34.683038, 135.452308),
@@ -48,7 +48,7 @@ MUNICIPAL_HALL_COORDS = {
     '大阪市平野区': (34.621133, 135.545959),
     '大阪市北区': (34.705351, 135.510005),
     '大阪市中央区': (34.681252, 135.509781),
-    # 堺市7区役所
+    # 堺市7区役所 (NAVITIMEスポット座標)
     '堺市堺区': (34.573243, 135.483082),
     '堺市中区': (34.528332, 135.498618),
     '堺市東区': (34.538182, 135.536573),
@@ -56,7 +56,7 @@ MUNICIPAL_HALL_COORDS = {
     '堺市南区': (34.486517, 135.490550),
     '堺市北区': (34.565340, 135.517159),
     '堺市美原区': (34.538535, 135.559815),
-    # 31市役所
+    # 31市役所 (NAVITIMEスポット座標)
     '岸和田市': (34.460624, 135.370812),
     '豊中市': (34.781415, 135.469682),
     '池田市': (34.821675, 135.428533),
@@ -88,7 +88,7 @@ MUNICIPAL_HALL_COORDS = {
     '交野市': (34.787815, 135.680612),
     '大阪狭山市': (34.503615, 135.554212),
     '阪南市': (34.359215, 135.240312),
-    # 9町役場・1村役場
+    # 9町役場・1村役場 (NAVITIMEスポット座標)
     '島本町': (34.883715, 135.662612),
     '豊能町': (34.918935, 135.494149),
     '能勢町': (34.973410, 135.413855),
@@ -853,6 +853,7 @@ if imported_scenario_file is not None:
                 p_val = c_row.iloc[0] if len(cols_cust) > 0 else ''
                 c_addr = str(c_row.iloc[1]).strip() if len(cols_cust) > 1 and pd.notna(c_row.iloc[1]) else ''
                 
+                # C列（3列目）に緯度、D列（4列目）に経度が入っている場合はその緯度・経度を使用
                 lat_val = None
                 lng_val = None
                 if '緯度' in df_imp_cust.columns and '経度' in df_imp_cust.columns:
@@ -2088,4 +2089,225 @@ with tabs[0]:
         if idx == 0:
             delta_label = None
         else:
-            delta_label = f"削減: {diff_v:,.1f} ({pct_v:+.1f}%)" if diff_v >= 0 else f"増加: +{abs(diff_v
+            delta_label = f"削減: {diff_v:,.1f} ({pct_v:+.1f}%)" if diff_v >= 0 else f"増加: +{abs(diff_v):,.1f} (+{abs(pct_v):.1f}%)"
+        with cols_comb_top[idx]:
+            st.markdown(f"#### {row_c['パターン']}")
+            st.metric("合計トンキロ", "{:,.1f} ton-km".format(row_c['合計_トンキロ']), delta=delta_label)
+            st.caption(f"J社: {row_c['J社_トンキロ']:,.1f} / T社: {row_c['T社_トンキロ']:,.1f}")
+
+    cols_comb_opt = st.columns(5)
+    for idx in range(5):
+        row_c = comb_summary_df.iloc[5 + idx]
+        diff_v = row_c['合計_削減量']
+        pct_v = row_c['合計_削減率(%)']
+        delta_label = f"削減: {diff_v:,.1f} ({pct_v:+.1f}%)" if diff_v >= 0 else f"増加: +{abs(diff_v):,.1f} (+{abs(pct_v):.1f}%)"
+        with cols_comb_opt[idx]:
+            st.markdown(f"#### {row_c['パターン']}")
+            st.metric("合計トンキロ", "{:,.1f} ton-km".format(row_c['合計_トンキロ']), delta=delta_label)
+            st.caption(f"J社: {row_c['J社_トンキロ']:,.1f} / T社: {row_c['T社_トンキロ']:,.1f}")
+
+    st.markdown("---")
+    st.write("### 📊 全パターン比較対比表（会社別・最適解1〜5含む ※トンキロは委託分除く）")
+    st.dataframe(
+        summary_df.style.format({
+            '配達重量_t': '{:,.2f}', 'トンキロ': '{:,.2f}',
+            'トンキロ削減量': '{:,.2f}', '削減率(%)': '{:+.1f}%'
+        }),
+        use_container_width=True, hide_index=True
+    )
+
+# タブ2: 営業所別 集計比較（トンキロ集計では委託分を合計から除外）
+with tabs[1]:
+    st.subheader("🏬 各営業所の「現状」vs「案1〜案4」vs「最適解1〜5」集計比較")
+    st.caption("J社・T社それぞれの営業所について、「現状」「案1〜案4」「最適解1〜5」での合計配達重量（t）および合計トンキロ（t・km）を一括比較します。")
+    
+    base_j_offices = sorted(list(set(J_SUB_CITY_MAP[c][1] for c in J_SUB_CITY_MAP)))
+    base_t_offices = sorted(list(set(T_SUB_CITY_MAP[c][1] for c in T_SUB_CITY_MAP)))
+
+    def get_office_metrics_dict(p_df_in):
+        w_dict = {}
+        tk_dict = {}
+        for _, r_item in p_df_in.iterrows():
+            c_name = str(r_item['市町村名']).strip()
+            bulk = str(r_item['市町村一括担当']).strip()
+            bulk_off = normalize_office_name(r_item['市町村一括担当営業所'])
+            j_ind = normalize_office_name(r_item['J社個別'])
+            t_ind = normalize_office_name(r_item['T社個別'])
+            
+            j_orig_flag, j_orig_off = J_SUB_CITY_MAP.get(c_name, (False, ''))
+            t_orig_flag, t_orig_off = T_SUB_CITY_MAP.get(c_name, (False, ''))
+            if j_orig_flag and j_ind == j_orig_off.replace('(委託)', ''):
+                j_ind = j_orig_off
+            if t_orig_flag and t_ind == t_orig_off.replace('(委託)', ''):
+                t_ind = t_orig_off
+
+            wt_j = float(r_item['J社 配達重量(kg)']) / 1000.0
+            wt_t = float(r_item['T社 配達重量(kg)']) / 1000.0
+            tk_j = float(r_item['J社 トンキロ(t・km)'])
+            tk_t = float(r_item['T社 トンキロ(t・km)'])
+            
+            if bulk in ['J社', 'T社']:
+                key = (bulk, bulk_off)
+                w_dict[key] = w_dict.get(key, 0.0) + (wt_j + wt_t)
+                tk_dict[key] = tk_dict.get(key, 0.0) + (tk_j + tk_t)
+            else:
+                if j_ind != '-':
+                    key = ('J社', j_ind)
+                    w_dict[key] = w_dict.get(key, 0.0) + wt_j
+                    tk_dict[key] = tk_dict.get(key, 0.0) + tk_j
+                if t_ind != '-':
+                    key = ('T社', t_ind)
+                    w_dict[key] = w_dict.get(key, 0.0) + wt_t
+                    tk_dict[key] = tk_dict.get(key, 0.0) + tk_t
+        return w_dict, tk_dict
+
+    cur_w_map, cur_tk_map = get_office_metrics_dict(base_0_df_global)
+    p1_w_map, p1_tk_map = get_office_metrics_dict(st.session_state["table_data_p1"])
+    p2_w_map, p2_tk_map = get_office_metrics_dict(st.session_state["table_data_p2"])
+    p3_w_map, p3_tk_map = get_office_metrics_dict(st.session_state["table_data_p3"])
+    p4_w_map, p4_tk_map = get_office_metrics_dict(st.session_state["table_data_p4"])
+    opt_w_map, opt_tk_map = get_office_metrics_dict(best_opt_res['df'])
+    opt2_w_map, opt2_tk_map = get_office_metrics_dict(best_opt2_res['df'])
+    opt3_w_map, opt3_tk_map = get_office_metrics_dict(best_opt3_res['df'])
+    opt4_w_map, opt4_tk_map = get_office_metrics_dict(best_opt4_res['df'])
+    opt5_w_map, opt5_tk_map = get_office_metrics_dict(best_opt5_res['df'])
+
+    # 1. 合計配達重量（t）比較テーブルの構築
+    def build_company_weight_compare_df(comp_name, base_offices):
+        rows = []
+        for off in base_offices:
+            rows.append({
+                '営業所名': off,
+                '現状_配達重量_t': round(cur_w_map.get((comp_name, off), 0.0), 2),
+                '案1_配達重量_t': round(p1_w_map.get((comp_name, off), 0.0), 2),
+                '案2_配達重量_t': round(p2_w_map.get((comp_name, off), 0.0), 2),
+                '案3_配達重量_t': round(p3_w_map.get((comp_name, off), 0.0), 2),
+                '案4_配達重量_t': round(p4_w_map.get((comp_name, off), 0.0), 2),
+                '最適解_配達重量_t': round(opt_w_map.get((comp_name, off), 0.0), 2),
+                '最適解２_配達重量_t': round(opt2_w_map.get((comp_name, off), 0.0), 2),
+                '最適解３_配達重量_t': round(opt3_w_map.get((comp_name, off), 0.0), 2),
+                '最適解４_配達重量_t': round(opt4_w_map.get((comp_name, off), 0.0), 2),
+                '最適解５_配達重量_t': round(opt5_w_map.get((comp_name, off), 0.0), 2),
+            })
+            
+        rows.append({
+            '営業所名': f"{comp_name}新規営業所",
+            '現状_配達重量_t': 0.0,
+            '案1_配達重量_t': round(p1_w_map.get((comp_name, f"{comp_name}案1"), 0.0), 2),
+            '案2_配達重量_t': round(p2_w_map.get((comp_name, f"{comp_name}案2"), 0.0), 2),
+            '案3_配達重量_t': round(p3_w_map.get((comp_name, f"{comp_name}案3"), 0.0), 2),
+            '案4_配達重量_t': round(p4_w_map.get((comp_name, f"{comp_name}案4"), 0.0), 2),
+            '最適解_配達重量_t': round(opt_w_map.get((comp_name, f"{comp_name}最適"), 0.0), 2),
+            '最適解２_配達重量_t': round(opt2_w_map.get((comp_name, f"{comp_name}最適2"), 0.0), 2),
+            '最適解３_配達重量_t': round(opt3_w_map.get((comp_name, f"{comp_name}最適3"), 0.0), 2),
+            '最適解４_配達重量_t': round(opt4_w_map.get((comp_name, f"{comp_name}最適4"), 0.0), 2),
+            '最適解５_配達重量_t': round(opt5_w_map.get((comp_name, f"{comp_name}最適5"), 0.0), 2),
+        })
+
+        rows.append({
+            '営業所名': f"{comp_name}新規営業所(委託)",
+            '現状_配達重量_t': 0.0,
+            '案1_配達重量_t': round(p1_w_map.get((comp_name, f"{comp_name}案1(委託)"), 0.0), 2),
+            '案2_配達重量_t': round(p2_w_map.get((comp_name, f"{comp_name}案2(委託)"), 0.0), 2),
+            '案3_配達重量_t': round(p3_w_map.get((comp_name, f"{comp_name}案3(委託)"), 0.0), 2),
+            '案4_配達重量_t': round(p4_w_map.get((comp_name, f"{comp_name}案4(委託)"), 0.0), 2),
+            '最適解_配達重量_t': round(opt_w_map.get((comp_name, f"{comp_name}最適(委託)"), 0.0), 2),
+            '最適解２_配達重量_t': round(opt2_w_map.get((comp_name, f"{comp_name}最適2(委託)"), 0.0), 2),
+            '最適解３_配達重量_t': round(opt3_w_map.get((comp_name, f"{comp_name}最適3(委託)"), 0.0), 2),
+            '最適解４_配達重量_t': round(opt4_w_map.get((comp_name, f"{comp_name}最適4(委託)"), 0.0), 2),
+            '最適解５_配達重量_t': round(opt5_w_map.get((comp_name, f"{comp_name}最適5(委託)"), 0.0), 2),
+        })
+        
+        df_sub = pd.DataFrame(rows)
+        tot_row = {'営業所名': '合計'}
+        for col_c in df_sub.columns:
+            if col_c != '営業所名':
+                tot_row[col_c] = round(df_sub[col_c].sum(), 2)
+        return pd.concat([df_sub, pd.DataFrame([tot_row])], ignore_index=True)
+
+    # 2. 合計トンキロ（t・km）比較テーブルの構築（※合計行では委託分を除外）
+    def build_company_tonkm_compare_df(comp_name, base_offices):
+        rows = []
+        for off in base_offices:
+            rows.append({
+                '営業所名': off,
+                '現状_トンキロ': round(cur_tk_map.get((comp_name, off), 0.0), 2),
+                '案1_トンキロ': round(p1_tk_map.get((comp_name, off), 0.0), 2),
+                '案2_トンキロ': round(p2_tk_map.get((comp_name, off), 0.0), 2),
+                '案3_トンキロ': round(p3_tk_map.get((comp_name, off), 0.0), 2),
+                '案4_トンキロ': round(p4_tk_map.get((comp_name, off), 0.0), 2),
+                '最適解_トンキロ': round(opt_tk_map.get((comp_name, off), 0.0), 2),
+                '最適解２_トンキロ': round(opt2_tk_map.get((comp_name, off), 0.0), 2),
+                '最適解３_トンキロ': round(opt3_tk_map.get((comp_name, off), 0.0), 2),
+                '最適解４_トンキロ': round(opt4_tk_map.get((comp_name, off), 0.0), 2),
+                '最適解５_トンキロ': round(opt5_tk_map.get((comp_name, off), 0.0), 2),
+            })
+            
+        rows.append({
+            '営業所名': f"{comp_name}新規営業所",
+            '現状_トンキロ': 0.0,
+            '案1_トンキロ': round(p1_tk_map.get((comp_name, f"{comp_name}案1"), 0.0), 2),
+            '案2_トンキロ': round(p2_tk_map.get((comp_name, f"{comp_name}案2"), 0.0), 2),
+            '案3_トンキロ': round(p3_tk_map.get((comp_name, f"{comp_name}案3"), 0.0), 2),
+            '案4_トンキロ': round(p4_tk_map.get((comp_name, f"{comp_name}案4"), 0.0), 2),
+            '最適解_トンキロ': round(opt_tk_map.get((comp_name, f"{comp_name}最適"), 0.0), 2),
+            '最適解２_トンキロ': round(opt2_tk_map.get((comp_name, f"{comp_name}最適2"), 0.0), 2),
+            '最適解３_トンキロ': round(opt3_tk_map.get((comp_name, f"{comp_name}最適3"), 0.0), 2),
+            '最適解４_トンキロ': round(opt4_tk_map.get((comp_name, f"{comp_name}最適4"), 0.0), 2),
+            '最適解５_トンキロ': round(opt5_tk_map.get((comp_name, f"{comp_name}最適5"), 0.0), 2),
+        })
+
+        rows.append({
+            '営業所名': f"{comp_name}新規営業所(委託)",
+            '現状_トンキロ': 0.0,
+            '案1_トンキロ': round(p1_tk_map.get((comp_name, f"{comp_name}案1(委託)"), 0.0), 2),
+            '案2_トンキロ': round(p2_tk_map.get((comp_name, f"{comp_name}案2(委託)"), 0.0), 2),
+            '案3_トンキロ': round(p3_tk_map.get((comp_name, f"{comp_name}案3(委託)"), 0.0), 2),
+            '案4_トンキロ': round(p4_tk_map.get((comp_name, f"{comp_name}案4(委託)"), 0.0), 2),
+            '最適解_トンキロ': round(opt_tk_map.get((comp_name, f"{comp_name}最適(委託)"), 0.0), 2),
+            '最適解２_トンキロ': round(opt2_tk_map.get((comp_name, f"{comp_name}最適2(委託)"), 0.0), 2),
+            '最適解３_トンキロ': round(opt3_tk_map.get((comp_name, f"{comp_name}最適3(委託)"), 0.0), 2),
+            '最適解４_トンキロ': round(opt4_tk_map.get((comp_name, f"{comp_name}最適4(委託)"), 0.0), 2),
+            '最適解５_トンキロ': round(opt5_tk_map.get((comp_name, f"{comp_name}最適5(委託)"), 0.0), 2),
+        })
+        
+        df_sub = pd.DataFrame(rows)
+        df_non_sub = df_sub[~df_sub['営業所名'].apply(is_outsourced_office)]
+        tot_row = {'営業所名': '合計'}
+        for col_c in df_sub.columns:
+            if col_c != '営業所名':
+                tot_row[col_c] = round(df_non_sub[col_c].sum(), 2)
+        return pd.concat([df_sub, pd.DataFrame([tot_row])], ignore_index=True)
+
+    # 1) 配達重量（t）比較表示
+    st.markdown("### 📦 1. 各営業所の「現状」vs「案1〜案4」vs「最適解1〜5」合計配達重量（t）比較")
+    col_w1, col_w2 = st.columns(2)
+    with col_w1:
+        st.markdown("#### 🔴 J社 営業所別 配達重量（t）比較表")
+        df_jw_disp = build_company_weight_compare_df('J社', base_j_offices)
+        fmt_jw = {c: '{:,.2f}' for c in df_jw_disp.columns if c != '営業所名'}
+        st.dataframe(df_jw_disp.style.format(fmt_jw), use_container_width=True, hide_index=True)
+
+    with col_w2:
+        st.markdown("#### 🔵 T社 営業所別 配達重量（t）比較表")
+        df_tw_disp = build_company_weight_compare_df('T社', base_t_offices)
+        fmt_tw = {c: '{:,.2f}' for c in df_tw_disp.columns if c != '営業所名'}
+        st.dataframe(df_tw_disp.style.format(fmt_tw), use_container_width=True, hide_index=True)
+
+    st.markdown("---")
+
+    # 2) トンキロ（t・km）比較表示
+    st.markdown("### 🚚 2. 各営業所の「現状」vs「案1〜案4」vs「最適解1〜5」合計トンキロ（t・km）比較")
+    st.caption("※ トンキロの「合計」欄は外部委託（(委託)）分を除いた自社営業所のみの合計値です。")
+    col_tk1, col_tk2 = st.columns(2)
+    with col_tk1:
+        st.markdown("#### 🔴 J社 営業所別 トンキロ（t・km）比較表")
+        df_jtk_disp = build_company_tonkm_compare_df('J社', base_j_offices)
+        fmt_jtk = {c: '{:,.2f}' for c in df_jtk_disp.columns if c != '営業所名'}
+        st.dataframe(df_jtk_disp.style.format(fmt_jtk), use_container_width=True, hide_index=True)
+
+    with col_tk2:
+        st.markdown("#### 🔵 T社 営業所別 トンキロ（t・km）比較表")
+        df_ttk_disp = build_company_tonkm_compare_df('T社', base_t_offices)
+        fmt_ttk = {c: '{:,.2f}' for c in df_ttk_disp.columns if c != '営業所名'}
+        st.dataframe(df_ttk_disp.style.format(fmt_ttk), use_container_width=True, hide_index=True)
