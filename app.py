@@ -278,6 +278,14 @@ st.sidebar.download_button("📄 変更案設定テンプレートをダウン�
 for p in [1, 2, 3, 4]:
     st.session_state.setdefault(f"custom_offices_p{p}", [])
 
+def build_p_info(p):
+    info = {**EXISTING_OFFICES_INFO}
+    for c in st.session_state[f"custom_offices_p{p}"]:
+        info[(c['company'], c['name'])] = c
+        if c['name'] == f"{c['company']}案{p}":
+            info[(c['company'], f"{c['company']}案")] = c
+    return info
+
 def compute_row_metrics(city, b_comp, b_off, j_ind, t_ind, wt_j, wt_t, off_info):
     if b_comp in ['なし', '-', 'nan', 'None', '']: b_off = '-'
 
@@ -354,7 +362,7 @@ if imp_file:
             if f'案{p}' in xls_imp.sheet_names:
                 df_p = pd.read_excel(xls_imp, sheet_name=f'案{p}')
                 cur_df = st.session_state[f"table_data_p{p}"]
-                p_info = {**EXISTING_OFFICES_INFO, **{(c['company'], c['name']): c for c in st.session_state[f"custom_offices_p{p}"]}}
+                p_info = build_p_info(p)
                 for _, r in df_p.iterrows():
                     cname = str(r.get('市町村名', '')).strip()
                     m = cur_df[cur_df['市町村名'] == cname].index
@@ -380,8 +388,8 @@ if imp_file:
 def get_cmaps(customs, p_idx):
     jb = [J_SUB_MAP[c][1] for c in J_SUB_MAP]
     tb = [T_SUB_MAP[c][1] for c in T_SUB_MAP]
-    jc = [norm_off(o['name']) for o in customs if o['company'] == 'J社'] + [f"J社案{p_idx}"]
-    tc = [norm_off(o['name']) for o in customs if o['company'] == 'T社'] + [f"T社案{p_idx}"]
+    jc = [norm_off(o['name']) for o in customs if o['company'] == 'J社'] + [f"J社案{p_idx}", "J社案"]
+    tc = [norm_off(o['name']) for o in customs if o['company'] == 'T社'] + [f"T社案{p_idx}", "T社案"]
     jo = sorted(list(set(jb + jc + [f"{n}(委託)" for n in jc if '(委託)' not in n])))
     to = sorted(list(set(tb + tc + [f"{n}(委託)" for n in tc if '(委託)' not in n])))
     return {o: J_PALETTE[i % len(J_PALETTE)] for i, o in enumerate(jo)}, {o: T_PALETTE[i % len(T_PALETTE)] for i, o in enumerate(to)}, jo, to
@@ -511,7 +519,7 @@ for p in [1, 2, 3, 4]:
     with tabs[p + 1]:
         st.subheader(f"📝 案{p}：市町村別・受持選択テーブル（実道路ルート距離算出）")
         jc_map, tc_map, j_offs, t_offs = get_cmaps(st.session_state[f"custom_offices_p{p}"], p)
-        p_info = {**EXISTING_OFFICES_INFO, **{(c['company'], c['name']): c for c in st.session_state[f"custom_offices_p{p}"]}}
+        p_info = build_p_info(p)
 
         c1, c2, c3, c4 = st.columns([1.2, 1.2, 2.2, 1.4])
         lat_in = c1.number_input("緯度", value=34.816325, format="%.6f", step=0.0001, key=f"lat_p{p}")
