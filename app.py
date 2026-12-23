@@ -462,18 +462,16 @@ def calc_company_stats(df_in, label, ref_j=None, ref_t=None):
         tkj, tkt = float(r['J社 トンキロ(t・km)']), float(r['T社 トンキロ(t・km)'])
         wj, wt = float(r['J社 配達重量(kg)']) / 1000.0, float(r['T社 配達重量(kg)']) / 1000.0
         if bc == 'J社':
-            if not is_plan_office(bo):
-                j_wt += wj + wt; j_c += 1
-                if not is_sub(bo): j_tk += tkj + tkt
+            j_wt += wj + wt; j_c += 1
+            if not is_sub(bo): j_tk += tkj + tkt
         elif bc == 'T社':
-            if not is_plan_office(bo):
-                t_wt += wj + wt; t_c += 1
-                if not is_sub(bo): t_tk += tkj + tkt
+            t_wt += wj + wt; t_c += 1
+            if not is_sub(bo): t_tk += tkj + tkt
         else:
-            if ji != '-' and not is_plan_office(ji):
+            if ji != '-':
                 j_wt += wj; j_c += 1
                 if not (is_sub(ji) or (J_SUB_MAP[cn][0] and ji == J_SUB_MAP[cn][1].replace('(委託)', ''))): j_tk += tkj
-            if ti != '-' and not is_plan_office(ti):
+            if ti != '-':
                 t_wt += wt; t_c += 1
                 if not (is_sub(ti) or (T_SUB_MAP[cn][0] and ti == T_SUB_MAP[cn][1].replace('(委託)', ''))): t_tk += tkt
     jd, td = (ref_j - j_tk if ref_j is not None else 0.0), (ref_t - t_tk if ref_t is not None else 0.0)
@@ -580,6 +578,12 @@ def build_office_df(comp, base_offs, is_weight=True):
     suf = "_配達重量_t" if is_weight else "_トンキロ"
     labels = ['現状', '案1', '案2', '案3', '案4']
     rows = [{'営業所名': off, **{f'{l}{suf}': round(m[idx_m].get((comp, off), 0.0), 2) for l, m in zip(labels, metrics_all)}} for off in base_offs]
+    # J社案1〜4・T社案1〜4を数字なしの「J社案」「T社案」（および委託分）にまとめて集計
+    for sub_s in ["", "(委託)"]:
+        row_plan = {'営業所名': f"{comp}案{sub_s}", f'現状{suf}': 0.0}
+        for p in [1, 2, 3, 4]:
+            row_plan[f'案{p}{suf}'] = round(metrics_all[p][idx_m].get((comp, f"{comp}案{p}{sub_s}"), 0.0), 2)
+        rows.append(row_plan)
     df_s = pd.DataFrame(rows)
     df_t_calc = df_s if is_weight else df_s[~df_s['営業所名'].apply(is_sub)]
     tot = {'営業所名': '合計', **{c: round(df_t_calc[c].sum(), 2) for c in df_s.columns if c != '営業所名'}}
