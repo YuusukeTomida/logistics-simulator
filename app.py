@@ -578,11 +578,15 @@ def build_office_df(comp, base_offs, is_weight=True):
     suf = "_配達重量_t" if is_weight else "_トンキロ"
     labels = ['現状', '案1', '案2', '案3', '案4']
     rows = [{'営業所名': off, **{f'{l}{suf}': round(m[idx_m].get((comp, off), 0.0), 2) for l, m in zip(labels, metrics_all)}} for off in base_offs]
-    # J社案1〜4・T社案1〜4を数字なしの「J社案」「T社案」（および委託分）にまとめて集計
+    # J社案・T社案（数字なし表記、および案1〜4の表記すべて）を「J社案」「T社案」（および委託分）にまとめて集計
     for sub_s in ["", "(委託)"]:
         row_plan = {'営業所名': f"{comp}案{sub_s}", f'現状{suf}': 0.0}
         for p in [1, 2, 3, 4]:
-            row_plan[f'案{p}{suf}'] = round(metrics_all[p][idx_m].get((comp, f"{comp}案{p}{sub_s}"), 0.0), 2)
+            m_dict = metrics_all[p][idx_m]
+            val = m_dict.get((comp, f"{comp}案{sub_s}"), 0.0) + sum(
+                m_dict.get((comp, f"{comp}案{k}{sub_s}"), 0.0) for k in [1, 2, 3, 4]
+            )
+            row_plan[f'案{p}{suf}'] = round(val, 2)
         rows.append(row_plan)
     df_s = pd.DataFrame(rows)
     df_t_calc = df_s if is_weight else df_s[~df_s['営業所名'].apply(is_sub)]
@@ -771,9 +775,7 @@ with tabs[0]:
         cols_m[i].metric("合計トンキロ", f"{rc['合計_トンキロ']:,.1f} ton-km", delta=dl)
         cols_m[i].caption(f"J社: {rc['J社_トンキロ']:,.1f} / T社: {rc['T社_トンキロ']:,.1f}")
 
-    st.markdown("---")
-    st.write("### 📊 全パターン比較対比表（会社別 ※トンキロは委託分除く）")
-    st.dataframe(sum_df.style.format({'配達重量_t': '{:,.2f}', 'トンキロ': '{:,.2f}', 'トンキロ削減量': '{:,.2f}', '削減率(%)': '{:+.1f}%'}), use_container_width=True, hide_index=True)
+
 
 # タブ2: 営業所別 集計比較
 with tabs[1]:
